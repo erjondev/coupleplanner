@@ -34,10 +34,11 @@ CouplePlanner/
 └── frontend/
     ├── app/
     │   ├── _layout.tsx            # AuthProvider racine
-    │   ├── index.tsx              # Redirection login / tabs
+    │   ├── index.tsx              # Redirection login / accueil
     │   ├── login.tsx              # Écran de connexion
-    │   └── (tabs)/                # Navigation 3 onglets (Mon/Notre/Son Espace)
+    │   └── (tabs)/                # Onglets : Accueil + 3 espaces + Propositions + Agenda + Charge mentale
     ├── components/
+    │   ├── HomeScreen.tsx         # Page d'accueil : bienvenue, tâches & charge mentale du jour, ajout rapide
     │   ├── SpaceScreen.tsx        # Liste de tâches + bouton micro flottant
     │   ├── TaskCard.tsx           # Carte de tâche (tap = changement de statut)
     │   └── VoiceModal.tsx         # Dictée simulée + POP-UP de validation IA
@@ -115,6 +116,7 @@ l'alerte « Le partenaire a déjà un engagement privé sur ce créneau » s'aff
 | Méthode | Endpoint | Description |
 |---|---|---|
 | POST | `/api/auth/login` | Connexion → JWT + infos partenaire |
+| GET | `/api/dashboard` | Page d'accueil : tâches du jour (non terminées, datées aujourd'hui ou en retard), charge mentale du jour (en retard / à venir / stock bas) et propositions en attente |
 | GET | `/api/auth/me` | Profil courant |
 | GET | `/api/tasks?space=mine\|ours\|partner` | Tâches filtrées par espace |
 | POST | `/api/tasks` | Création (renvoie `has_conflict` si créneau privé du partenaire) |

@@ -9,6 +9,7 @@ import {
   CreateMentalLoadItemPayload,
   CreateTaskPayload,
   CreateTaskResponse,
+  DashboardResponse,
   MentalLoadCatalogCategory,
   MentalLoadFilter,
   MentalLoadItem,
@@ -85,6 +86,13 @@ export function resetPassword(email: string, code: string, password: string) {
     method: 'POST',
     body: JSON.stringify({ email, code, password }),
   });
+}
+
+// --- Accueil (dashboard) ---
+
+/** Contenu de la page d'accueil : tâches du jour, charge mentale du jour, propositions en attente. */
+export function getDashboard() {
+  return request<DashboardResponse>('/api/dashboard');
 }
 
 // --- Tâches ---

@@ -106,6 +106,26 @@ export interface CreateTaskResponse {
   message?: string;
 }
 
+// --- Accueil (dashboard) ---
+
+/** Tâche du jour renvoyée par GET /api/dashboard, annotée de son espace. */
+export interface DashboardTask extends Task {
+  space: Space;
+  isOverdue: boolean;
+}
+
+/** GET /api/dashboard — contenu de la page d'accueil. */
+export interface DashboardResponse {
+  /** Début du jour courant (ISO, heure serveur). */
+  date: string;
+  /** Tâches non terminées datées aujourd'hui ou en retard, par espace. */
+  tasks: DashboardTask[];
+  /** Items de charge mentale qui demandent attention aujourd'hui. */
+  mentalLoad: MentalLoadItem[];
+  /** Propositions reçues en attente de validation. */
+  pendingProposals: number;
+}
+
 /** Champs modifiables d'une tâche (tous optionnels). */
 export interface UpdateTaskPayload {
   title?: string;

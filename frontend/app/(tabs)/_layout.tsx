@@ -7,7 +7,8 @@ import { useIsWideWeb } from '../../lib/responsive';
 import AppTabBar from '../../components/AppTabBar';
 
 /**
- * Navigation principale : les 3 espaces du couple + l'agenda.
+ * Navigation principale : l'accueil + les 3 espaces du couple + agenda,
+ * propositions et charge mentale.
  *  - Mobile / web étroit : onglets en bas + en-tête avec déconnexion.
  *  - Web large           : barre latérale (sidebar), en-tête masqué.
  */
@@ -41,6 +42,13 @@ export default function TabsLayout() {
         ),
       }}
     >
+      <Tabs.Screen
+        name="accueil"
+        options={{
+          title: 'Accueil',
+          tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} />,
+        }}
+      />
       <Tabs.Screen
         name="mon-espace"
         options={{

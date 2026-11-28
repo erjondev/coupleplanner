@@ -15,5 +15,5 @@ export default function Index() {
     );
   }
 
-  return user ? <Redirect href="/(tabs)/notre-espace" /> : <Redirect href="/login" />;
+  return user ? <Redirect href="/(tabs)/accueil" /> : <Redirect href="/login" />;
 }
