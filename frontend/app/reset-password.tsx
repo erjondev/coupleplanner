@@ -38,7 +38,7 @@ export default function ResetPasswordScreen() {
     setLoading(true);
     try {
       await resetPassword(email.trim(), code.trim(), password);
-      router.replace('/(tabs)/notre-espace');
+      router.replace('/(tabs)/accueil');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Réinitialisation impossible');
     } finally {

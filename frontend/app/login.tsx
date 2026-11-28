@@ -27,7 +27,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await signIn(email.trim(), password);
-      router.replace('/(tabs)/notre-espace');
+      router.replace('/(tabs)/accueil');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Connexion impossible');
     } finally {

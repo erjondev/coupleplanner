@@ -1,6 +1,8 @@
 /**
- * Écran générique d'un "espace" : liste des tâches filtrées selon
- * l'onglet actif + bouton micro flottant pour la création vocale.
+ * Contenu générique d'un "espace" : liste des tâches filtrées selon la
+ * prop `space` + bouton micro flottant pour la création vocale.
+ * Intégré dans EspacesScreen (sous-onglets Mon/Notre/Son) ; la liste est
+ * rechargée quand `space` change (le useFocusEffect dépend de `space`).
  */
 import React, { useCallback, useState } from 'react';
 import {
@@ -18,7 +20,7 @@ import { deleteTask, getTasks, updateTaskStatus } from '../lib/api';
 import { confirmAction } from '../lib/notify';
 import { useAuth } from '../lib/auth-context';
 import { COLORS } from '../lib/theme';
-import { SIDEBAR_WIDTH, useIsWideWeb, useTaskColumns } from '../lib/responsive';
+import { useTaskColumns } from '../lib/responsive';
 import { Space, Task } from '../types';
 import TaskCard, { nextStatus, previousStatus } from './TaskCard';
 import VoiceModal from './VoiceModal';
@@ -37,7 +39,6 @@ function WebSpacer() {
 
 export default function SpaceScreen({ space, emptyLabel }: Props) {
   const { user } = useAuth();
-  const wideWeb = useIsWideWeb();
   const columns = useTaskColumns();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -109,7 +110,7 @@ export default function SpaceScreen({ space, emptyLabel }: Props) {
   };
 
   return (
-    <View style={[styles.container, wideWeb && { paddingLeft: SIDEBAR_WIDTH }]}>
+    <View style={styles.container}>
       <InviteBanner />
       {error && <Text style={styles.error}>{error}</Text>}
 

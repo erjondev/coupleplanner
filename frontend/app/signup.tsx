@@ -49,7 +49,7 @@ export default function SignupScreen() {
         password,
         invite_code: hasCode ? inviteCode.trim() : undefined,
       });
-      router.replace('/(tabs)/notre-espace');
+      router.replace('/(tabs)/accueil');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Inscription impossible');
     } finally {

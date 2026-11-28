@@ -7,13 +7,14 @@ import { useIsWideWeb } from '../../lib/responsive';
 import AppTabBar from '../../components/AppTabBar';
 
 /**
- * Navigation principale : l'accueil + les 3 espaces du couple + agenda,
- * propositions et charge mentale.
+ * Navigation principale : accueil, l'onglet « Espaces » (qui regroupe les
+ * 3 espaces du couple via des sous-onglets Mon/Notre/Son), agenda,
+ * propositions et charge mentale — 5 onglets, tenables sur mobile.
  *  - Mobile / web étroit : onglets en bas + en-tête avec déconnexion.
  *  - Web large           : barre latérale (sidebar), en-tête masqué.
  */
 export default function TabsLayout() {
-  const { user, partner, loading, signOut } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const router = useRouter();
   const wideWeb = useIsWideWeb();
 
@@ -50,25 +51,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="mon-espace"
+        name="espaces"
         options={{
-          title: 'Mon Espace',
-          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="notre-espace"
-        options={{
-          title: 'Notre Espace',
-          tabBarIcon: ({ color, size }) => <Ionicons name="heart" size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="son-espace"
-        options={{
-          title: partner ? `Espace de ${partner.name}` : 'Son Espace',
-          tabBarLabel: 'Son Espace',
-          tabBarIcon: ({ color, size }) => <Ionicons name="people" size={size} color={color} />,
+          title: 'Espaces',
+          tabBarIcon: ({ color, size }) => <Ionicons name="albums" size={size} color={color} />,
         }}
       />
       <Tabs.Screen

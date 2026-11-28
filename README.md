@@ -36,9 +36,10 @@ CouplePlanner/
     │   ├── _layout.tsx            # AuthProvider racine
     │   ├── index.tsx              # Redirection login / accueil
     │   ├── login.tsx              # Écran de connexion
-    │   └── (tabs)/                # Onglets : Accueil + 3 espaces + Propositions + Agenda + Charge mentale
+    │   └── (tabs)/                # Onglets : Accueil + Espaces (sous-onglets Mon/Notre/Son) + Propositions + Agenda + Charge mentale
     ├── components/
     │   ├── HomeScreen.tsx         # Page d'accueil : bienvenue, tâches & charge mentale du jour, ajout rapide
+    │   ├── EspacesScreen.tsx      # Onglet « Espaces » : sous-onglets Mon/Notre/Son au-dessus de SpaceScreen
     │   ├── SpaceScreen.tsx        # Liste de tâches + bouton micro flottant
     │   ├── TaskCard.tsx           # Carte de tâche (tap = changement de statut)
     │   └── VoiceModal.tsx         # Dictée simulée + POP-UP de validation IA
