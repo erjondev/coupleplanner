@@ -79,6 +79,13 @@ export default function TabsLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="charge-mentale"
+        options={{
+          title: 'Charge mentale',
+          tabBarIcon: ({ color, size }) => <Ionicons name="bulb" size={size} color={color} />,
+        }}
+      />
     </Tabs>
   );
 }

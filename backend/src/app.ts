@@ -10,6 +10,7 @@ import authRoutes from './routes/auth.routes';
 import tasksRoutes from './routes/tasks.routes';
 import calendarRoutes from './routes/calendar.routes';
 import notificationsRoutes from './routes/notifications.routes';
+import mentalLoadRoutes from './routes/mentalLoad.routes';
 
 const app = express();
 
@@ -34,6 +35,7 @@ apiRouter.use('/auth', authRoutes);
 apiRouter.use('/tasks', tasksRoutes);
 apiRouter.use('/calendar', calendarRoutes);
 apiRouter.use('/notification-tokens', notificationsRoutes);
+apiRouter.use('/mental-load', mentalLoadRoutes);
 
 app.use('/api', apiRouter);
 app.use('/', apiRouter);

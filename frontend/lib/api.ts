@@ -6,13 +6,19 @@
 import {
   AuthSession,
   CalendarEvent,
+  CreateMentalLoadItemPayload,
   CreateTaskPayload,
   CreateTaskResponse,
+  MentalLoadCatalogCategory,
+  MentalLoadFilter,
+  MentalLoadItem,
+  MentalLoadStats,
   ProposalsResponse,
   SignupPayload,
   Space,
   Task,
   TaskStatus,
+  UpdateMentalLoadItemPayload,
   UpdateTaskPayload,
   VoiceAnalysis,
 } from '../types';
@@ -154,4 +160,57 @@ export function voiceAnalyse(text: string) {
     method: 'POST',
     body: JSON.stringify({ text }),
   });
+}
+
+// --- Charge mentale ---
+
+export function getMentalLoadItems(params?: {
+  category?: string;
+  owner?: 'me' | 'partner' | 'none' | 'all';
+  filter?: MentalLoadFilter;
+}) {
+  const q = new URLSearchParams();
+  if (params?.category) q.set('category', params.category);
+  if (params?.owner && params.owner !== 'all') q.set('owner', params.owner);
+  if (params?.filter && params.filter !== 'all') q.set('filter', params.filter);
+  const suffix = q.toString() ? `?${q.toString()}` : '';
+  return request<{ items: MentalLoadItem[] }>(`/api/mental-load/${suffix}`);
+}
+
+/** Répartition de la charge mentale (par porteur et par catégorie). */
+export function getMentalLoadStats() {
+  return request<MentalLoadStats>('/api/mental-load/stats');
+}
+
+/** Bibliothèque de suggestions d'items (avec indicateur alreadyAdded). */
+export function getMentalLoadCatalog() {
+  return request<{ categories: MentalLoadCatalogCategory[] }>('/api/mental-load/catalog');
+}
+
+export function createMentalLoadItem(payload: CreateMentalLoadItemPayload) {
+  return request<{ item: MentalLoadItem }>('/api/mental-load/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateMentalLoadItem(id: string, payload: UpdateMentalLoadItemPayload) {
+  return request<{ item: MentalLoadItem }>(`/api/mental-load/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Valide l'item (récurrent -> prochaine échéance, stock -> réappro, etc.). */
+export function completeMentalLoadItem(id: string) {
+  return request<{ item: MentalLoadItem }>(`/api/mental-load/${id}/complete`, { method: 'POST' });
+}
+
+/** Décrémente le stock de 1. */
+export function consumeMentalLoadStock(id: string) {
+  return request<{ item: MentalLoadItem }>(`/api/mental-load/${id}/consume`, { method: 'POST' });
+}
+
+export function deleteMentalLoadItem(id: string) {
+  return request<void>(`/api/mental-load/${id}`, { method: 'DELETE' });
 }

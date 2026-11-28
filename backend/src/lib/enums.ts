@@ -27,6 +27,37 @@ export type ProposalStatusValue = (typeof PROPOSAL_STATUSES)[number];
 export const DEVICE_TYPES = ['IOS', 'ANDROID', 'WEB'] as const;
 export type DeviceTypeValue = (typeof DEVICE_TYPES)[number];
 
+// --- Charge mentale ---
+
+export const MENTAL_LOAD_CATEGORIES = [
+  'FOOD',
+  'HYGIENE',
+  'HOME',
+  'ADMIN',
+  'SOCIAL',
+  'LOGISTICS',
+  'CLOTHING',
+  'DIGITAL',
+  'SAFETY',
+] as const;
+export type MentalLoadCategoryValue = (typeof MENTAL_LOAD_CATEGORIES)[number];
+
+export const MENTAL_LOAD_ITEM_TYPES = ['RECURRING', 'STOCK', 'DEADLINE', 'ONE_OFF'] as const;
+export type MentalLoadItemTypeValue = (typeof MENTAL_LOAD_ITEM_TYPES)[number];
+
+/** Libellés français des 9 catégories de charge mentale. */
+export const MENTAL_LOAD_CATEGORY_LABELS: Record<MentalLoadCategoryValue, string> = {
+  FOOD: 'Alimentation & courses',
+  HYGIENE: 'Hygiène & santé',
+  HOME: 'Ménage & logement',
+  ADMIN: 'Administratif & financier',
+  SOCIAL: 'Social & relationnel',
+  LOGISTICS: 'Logistique & transport',
+  CLOTHING: 'Vêtements & objets',
+  DIGITAL: 'Énergie & numérique',
+  SAFETY: 'Sécurité & prévention',
+};
+
 // --- Helpers de validation (utilisés à la place de Object.values(EnumPrisma)) ---
 
 export function isTaskStatus(value: unknown): value is TaskStatusValue {
@@ -35,4 +66,14 @@ export function isTaskStatus(value: unknown): value is TaskStatusValue {
 
 export function isDeviceType(value: unknown): value is DeviceTypeValue {
   return typeof value === 'string' && (DEVICE_TYPES as readonly string[]).includes(value);
+}
+
+export function isMentalLoadCategory(value: unknown): value is MentalLoadCategoryValue {
+  return (
+    typeof value === 'string' && (MENTAL_LOAD_CATEGORIES as readonly string[]).includes(value)
+  );
+}
+
+export function isMentalLoadItemType(value: unknown): value is MentalLoadItemTypeValue {
+  return typeof value === 'string' && (MENTAL_LOAD_ITEM_TYPES as readonly string[]).includes(value);
 }

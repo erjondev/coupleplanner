@@ -49,6 +49,31 @@ enum DeviceType {
   WEB
 }
 
+// Catégories de charge mentale (les 9 domaines du quotidien d'un couple).
+enum MentalLoadCategory {
+  FOOD       // Alimentation & courses
+  HYGIENE    // Hygiène & santé
+  HOME       // Ménage & entretien du logement
+  ADMIN      // Administratif & financier
+  SOCIAL     // Social & relationnel
+  LOGISTICS  // Logistique & transport
+  CLOTHING   // Vêtements & objets
+  DIGITAL    // Énergie & numérique
+  SAFETY     // Sécurité & prévention
+}
+
+// Type d'item de charge mentale :
+//   RECURRING -> tâche récurrente (tous les N jours, next_due_at recalculé à chaque validation)
+//   STOCK     -> stock à surveiller (alerte quand quantity <= threshold)
+//   DEADLINE  -> échéance à date fixe (alerte J-X avant), renouvelable ou non
+//   ONE_OFF   -> point ponctuel à cocher
+enum MentalLoadItemType {
+  RECURRING
+  STOCK
+  DEADLINE
+  ONE_OFF
+}
+
 model Couple {
   id        String   @id @default(uuid())
   createdAt DateTime @default(now()) @map("created_at")
@@ -56,8 +81,9 @@ model Couple {
   // Nullable pour compat migration ; généré à la création via signup.
   inviteCode String? @unique @map("invite_code")
 
-  users        User[]
-  environments Environment[]
+  users           User[]
+  environments    Environment[]
+  mentalLoadItems MentalLoadItem[]
 
   @@map("couples")
 }
@@ -83,6 +109,8 @@ model User {
   createdTasks       Task[]              @relation("TaskCreatedBy")
   assignedTasks      Task[]              @relation("TaskAssignedTo")
   notificationTokens NotificationToken[]
+  // Items de charge mentale dont cet utilisateur est le « porteur ».
+  ownedMentalLoadItems MentalLoadItem[] @relation("MentalLoadOwner")
 
   @@map("users")
 }
@@ -123,6 +151,42 @@ model Task {
 
   @@index([environmentId, startDatetime])
   @@map("tasks")
+}
+
+model MentalLoadItem {
+  id          String              @id @default(uuid())
+  coupleId    String              @map("couple_id")
+  category    MentalLoadCategory
+  type        MentalLoadItemType  @map("type")
+  title       String
+  description String?
+  // RECURRING : tous les X jours (7 par défaut). nextDueAt est recalculé à
+  // chaque validation (lastDoneAt + frequencyDays).
+  frequencyDays Int?              @map("frequency_days")
+  // DEADLINE (et échéance facultative des autres types) : date butoir + fenêtre
+  // d'alerte J-X + renouvellement périodique après validation.
+  dueDate          DateTime?       @map("due_date")
+  remindBeforeDays Int?            @map("remind_before_days")
+  renewEveryDays   Int?            @map("renew_every_days")
+  // STOCK : quantité courante, seuil d'alerte, quantité cible au réapprovisionnement.
+  quantity     Int?                @map("quantity")
+  threshold    Int?                @map("threshold")
+  fullQuantity Int?                @map("full_quantity")
+  unit         String?             @map("unit")
+  // Porteur de la charge mentale (null = non assigné / partagé).
+  ownerId String?                 @map("owner_id")
+  // Statut du cycle courant (réutilise TaskStatus : TODO / IN_PROGRESS / DONE).
+  status      TaskStatus          @default(TODO)
+  lastDoneAt  DateTime?           @map("last_done_at")
+  nextDueAt   DateTime?           @map("next_due_at")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  couple Couple @relation(fields: [coupleId], references: [id], onDelete: Cascade)
+  owner  User?  @relation("MentalLoadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@index([coupleId, category])
+  @@map("mental_load_items")
 }
 
 model NotificationToken {

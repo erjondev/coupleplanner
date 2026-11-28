@@ -115,3 +115,131 @@ export interface UpdateTaskPayload {
   end_datetime?: string | null;
   is_all_day?: boolean;
 }
+
+// --- Charge mentale ---
+
+/** Les 9 catégories de charge mentale (miroir du backend). */
+export type MentalLoadCategory =
+  | 'FOOD'
+  | 'HYGIENE'
+  | 'HOME'
+  | 'ADMIN'
+  | 'SOCIAL'
+  | 'LOGISTICS'
+  | 'CLOTHING'
+  | 'DIGITAL'
+  | 'SAFETY';
+
+/** Type d'item de charge mentale. */
+export type MentalLoadItemType = 'RECURRING' | 'STOCK' | 'DEADLINE' | 'ONE_OFF';
+
+/** Porteur d'un item : 'me' / 'partner' / 'none' (non assigné). */
+export type MentalLoadOwner = 'me' | 'partner' | 'none';
+
+/** Item de charge mentale + champs dérivés calculés par le backend. */
+export interface MentalLoadItem {
+  id: string;
+  coupleId: string;
+  category: MentalLoadCategory;
+  type: MentalLoadItemType;
+  title: string;
+  description: string | null;
+  frequencyDays: number | null;
+  dueDate: string | null;
+  remindBeforeDays: number | null;
+  renewEveryDays: number | null;
+  quantity: number | null;
+  threshold: number | null;
+  fullQuantity: number | null;
+  unit: string | null;
+  ownerId: string | null;
+  owner: { id: string; name: string } | null;
+  status: TaskStatus;
+  lastDoneAt: string | null;
+  nextDueAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  // --- champs dérivés (backend) ---
+  dueAt: string | null;
+  isOverdue: boolean;
+  isDueSoon: boolean;
+  isLowStock: boolean;
+  isOutOfStock: boolean;
+}
+
+/** Filtres de liste supportés par GET /api/mental-load. */
+export type MentalLoadFilter = 'all' | 'overdue' | 'due_soon' | 'low_stock' | 'todo';
+
+/** Une suggestion de la bibliothèque (GET /api/mental-load/catalog). */
+export interface MentalLoadCatalogItem {
+  title: string;
+  description?: string;
+  type: MentalLoadItemType;
+  frequencyDays?: number;
+  remindBeforeDays?: number;
+  renewEveryDays?: number;
+  quantity?: number;
+  threshold?: number;
+  fullQuantity?: number;
+  unit?: string;
+  /** true si un item de même titre existe déjà dans le couple. */
+  alreadyAdded: boolean;
+}
+
+export interface MentalLoadCatalogCategory {
+  category: MentalLoadCategory;
+  label: string;
+  items: MentalLoadCatalogItem[];
+}
+
+export interface MentalLoadOwnerStats {
+  userId: string | null;
+  name: string;
+  total: number;
+  overdue: number;
+  dueSoon: number;
+  lowStock: number;
+  byCategory: Record<string, number>;
+}
+
+export interface MentalLoadCategoryStats {
+  category: MentalLoadCategory;
+  label: string;
+  total: number;
+  overdue: number;
+  owners: { me: number; partner: number; unassigned: number };
+}
+
+/** GET /api/mental-load/stats — répartition de la charge mentale. */
+export interface MentalLoadStats {
+  total: number;
+  overdue: number;
+  dueSoon: number;
+  lowStock: number;
+  owners: {
+    me: MentalLoadOwnerStats;
+    partner: MentalLoadOwnerStats;
+    unassigned: MentalLoadOwnerStats;
+  };
+  categories: MentalLoadCategoryStats[];
+}
+
+export interface CreateMentalLoadItemPayload {
+  category: MentalLoadCategory;
+  type: MentalLoadItemType;
+  title: string;
+  description?: string | null;
+  frequencyDays?: number | null;
+  dueDate?: string | null;
+  remindBeforeDays?: number | null;
+  renewEveryDays?: number | null;
+  quantity?: number | null;
+  threshold?: number | null;
+  fullQuantity?: number | null;
+  unit?: string | null;
+  owner?: MentalLoadOwner;
+}
+
+export type UpdateMentalLoadItemPayload = Partial<CreateMentalLoadItemPayload> & {
+  status?: TaskStatus;
+};

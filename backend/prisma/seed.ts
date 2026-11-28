@@ -10,6 +10,7 @@ import bcrypt from 'bcryptjs';
 // Instance partagée avec l'app : choisit automatiquement le client dev (SQLite)
 // ou prod (PostgreSQL) selon DATABASE_URL (voir src/lib/prisma.ts).
 import { prisma } from '../src/lib/prisma';
+import { allCatalogItems } from '../src/services/mentalLoadCatalog';
 
 /** Retourne le prochain jour de la semaine demandé (0 = dimanche ... 6 = samedi). */
 function nextWeekday(day: number): Date {
@@ -29,6 +30,7 @@ function at(base: Date, hours: number, minutes = 0): Date {
 
 async function main() {
   // Nettoyage (idempotent)
+  await prisma.mentalLoadItem.deleteMany();
   await prisma.task.deleteMany();
   await prisma.notificationToken.deleteMany();
   await prisma.environment.deleteMany();
@@ -101,9 +103,60 @@ async function main() {
     ],
   });
 
+  // --- Charge mentale : on instancie toute la bibliothèque de suggestions ---
+  // Répartition de démo entre Alice, Bob et « non assigné » (tous les 7e items).
+  const catalog = allCatalogItems();
+  const dayMs = 86400000;
+  const now = new Date();
+
+  await prisma.mentalLoadItem.createMany({
+    data: catalog.map((item, i) => {
+      const ownerId = i % 7 === 6 ? null : i % 2 === 0 ? alice.id : bob.id;
+      const freq = item.frequencyDays ?? 7;
+      const data: any = {
+        coupleId: couple.id,
+        category: item.category,
+        type: item.type,
+        title: item.title,
+        description: item.description ?? null,
+        frequencyDays: item.type === 'RECURRING' ? freq : null,
+        remindBeforeDays: item.remindBeforeDays ?? (item.type === 'DEADLINE' ? 30 : null),
+        renewEveryDays: item.renewEveryDays ?? null,
+        quantity: item.type === 'STOCK' ? (item.quantity ?? 5) : null,
+        threshold: item.type === 'STOCK' ? (item.threshold ?? 1) : null,
+        fullQuantity: item.type === 'STOCK' ? (item.fullQuantity ?? 5) : null,
+        unit: item.unit ?? null,
+        ownerId,
+        status: 'TODO',
+        // Récurrents : prochaine échéance = création + fréquence
+        nextDueAt: item.type === 'RECURRING' ? new Date(now.getTime() + freq * dayMs) : null,
+      };
+
+      // Quelques états dérivés de démo
+      if (item.title === 'Papier toilette') data.quantity = 1; // stock bas (seuil 2)
+      if (item.title === 'Dentifrice') data.quantity = 0; // rupture
+      if (item.title === 'Sortir les poubelles le bon jour') {
+        data.lastDoneAt = new Date(now.getTime() - 10 * dayMs);
+        data.nextDueAt = new Date(now.getTime() - 3 * dayMs); // en retard
+      }
+      if (item.title === 'Changer les draps') {
+        data.lastDoneAt = new Date(now.getTime() - 13 * dayMs);
+        data.nextDueAt = new Date(now.getTime() + 1 * dayMs); // à venir demain
+      }
+      if (item.title.startsWith('Déclarer les impôts')) {
+        data.dueDate = new Date(now.getTime() + 20 * dayMs); // échéance dans 20 j (alerte J-30)
+      }
+      if (item.title === 'Renouveler l’assurance auto') {
+        data.dueDate = new Date(now.getTime() - 10 * dayMs); // échéance dépassée
+      }
+      return data;
+    }),
+  });
+
   console.log('✅ Seed terminé.');
   console.log('   Comptes : alice@demo.fr / bob@demo.fr — mot de passe : password123');
   console.log(`   Conflit de démo : Bob est occupé (privé) samedi ${saturday.toLocaleDateString('fr-FR')} de 10h à 12h`);
+  console.log(`   Charge mentale : ${catalog.length} items de la bibliothèque instanciés (onglet « Charge mentale »)`);
 }
 
 main()

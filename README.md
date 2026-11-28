@@ -10,6 +10,8 @@ Application web/mobile de gestion de tâches pour couples, basée sur le concept
 
 **Stack** : Expo (React Native + Expo Router, iOS/Android/Web) · Node.js + Express + TypeScript · Prisma (SQLite en dev local, PostgreSQL en prod).
 
+L'app va au-delà des tâches : l'onglet **Charge mentale** aide le couple à répartir la charge mentale du quotidien. Une bibliothèque de **82 items** (courses, hygiène, ménage, admin, social, logistique, vêtements, numérique, sécurité) est instanciée en items suivis, chacun typé (`RECURRING` tous les X jours, `STOCK` avec seuil d'alerte, `DEADLINE` avec alerte J-X et renouvellement, `ONE_OFF`) et **assigné à un membre du couple** — le tableau de bord montre qui porte quoi, par catégorie, avec les retards/stocks bas.
+
 ## Arborescence
 
 ```
@@ -120,6 +122,14 @@ l'alerte « Le partenaire a déjà un engagement privé sur ce créneau » s'aff
 | POST | `/api/tasks/voice-analyse` | Analyse IA mockée d'un texte dicté |
 | GET | `/api/calendar?from=…&to=…` | Événements datés du couple sur une plage (privés du partenaire opacifiés « Occupé ») |
 | POST | `/api/notification-tokens` | Enregistrement d'un token push |
+| GET | `/api/mental-load/?category=&owner=&filter=` | Items de charge mentale (filtres : `overdue`, `due_soon`, `low_stock`, `todo`) |
+| GET | `/api/mental-load/stats` | Répartition de la charge par membre et par catégorie |
+| GET | `/api/mental-load/catalog` | Bibliothèque de suggestions (avec indicateur `alreadyAdded`) |
+| POST | `/api/mental-load/` | Création d'un item (`owner: me\|partner\|none`) |
+| PATCH | `/api/mental-load/:id` | Mise à jour (dont réassignation du porteur) |
+| POST | `/api/mental-load/:id/complete` | Valide l'item (récurrent → prochaine échéance, stock → réappro, échéance renouvelable → date repoussée) |
+| POST | `/api/mental-load/:id/consume` | Décrémente un stock de 1 |
+| DELETE | `/api/mental-load/:id` | Suppression |
 
 ## Limites du MVP / pistes d'évolution
 

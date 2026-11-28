@@ -28,8 +28,9 @@ model Couple {
   createdAt  DateTime @default(now()) @map("created_at")
   inviteCode String?  @unique @map("invite_code")
 
-  users        User[]
-  environments Environment[]
+  users           User[]
+  environments    Environment[]
+  mentalLoadItems MentalLoadItem[]
 
   @@map("couples")
 }
@@ -53,6 +54,7 @@ model User {
   createdTasks       Task[]              @relation("TaskCreatedBy")
   assignedTasks      Task[]              @relation("TaskAssignedTo")
   notificationTokens NotificationToken[]
+  ownedMentalLoadItems MentalLoadItem[] @relation("MentalLoadOwner")
 
   @@map("users")
 }
@@ -95,6 +97,38 @@ model Task {
 
   @@index([environmentId, startDatetime])
   @@map("tasks")
+}
+
+model MentalLoadItem {
+  id          String  @id @default(uuid())
+  coupleId    String  @map("couple_id")
+  // 'FOOD' | 'HYGIENE' | 'HOME' | 'ADMIN' | 'SOCIAL' | 'LOGISTICS' | 'CLOTHING' | 'DIGITAL' | 'SAFETY' (String, cf. enums.ts)
+  category    String
+  // 'RECURRING' | 'STOCK' | 'DEADLINE' | 'ONE_OFF' (String, cf. enums.ts)
+  type        String  @map("type")
+  title       String
+  description String?
+  frequencyDays Int?    @map("frequency_days")
+  dueDate          DateTime? @map("due_date")
+  remindBeforeDays Int?     @map("remind_before_days")
+  renewEveryDays   Int?     @map("renew_every_days")
+  quantity     Int?      @map("quantity")
+  threshold    Int?      @map("threshold")
+  fullQuantity Int?      @map("full_quantity")
+  unit         String?   @map("unit")
+  ownerId      String?   @map("owner_id")
+  // 'TODO' | 'IN_PROGRESS' | 'DONE' (String, cf. enums.ts)
+  status      String    @default("TODO")
+  lastDoneAt  DateTime? @map("last_done_at")
+  nextDueAt   DateTime? @map("next_due_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  couple Couple @relation(fields: [coupleId], references: [id], onDelete: Cascade)
+  owner  User?  @relation("MentalLoadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@index([coupleId, category])
+  @@map("mental_load_items")
 }
 
 model NotificationToken {
