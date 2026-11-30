@@ -138,7 +138,7 @@ export interface UpdateTaskPayload {
 
 // --- Charge mentale ---
 
-/** Les 9 catégories de charge mentale (miroir du backend). */
+/** Les 12 catégories de charge mentale (miroir du backend). */
 export type MentalLoadCategory =
   | 'FOOD'
   | 'HYGIENE'
@@ -148,7 +148,10 @@ export type MentalLoadCategory =
   | 'LOGISTICS'
   | 'CLOTHING'
   | 'DIGITAL'
-  | 'SAFETY';
+  | 'SAFETY'
+  | 'POELE'
+  | 'PETS'
+  | 'GARDEN';
 
 /** Type d'item de charge mentale. */
 export type MentalLoadItemType = 'RECURRING' | 'STOCK' | 'DEADLINE' | 'ONE_OFF';

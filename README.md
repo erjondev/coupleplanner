@@ -10,7 +10,7 @@ Application web/mobile de gestion de tâches pour couples, basée sur le concept
 
 **Stack** : Expo (React Native + Expo Router, iOS/Android/Web) · Node.js + Express + TypeScript · Prisma (SQLite en dev local, PostgreSQL en prod).
 
-L'app va au-delà des tâches : l'onglet **Charge mentale** aide le couple à répartir la charge mentale du quotidien. Une bibliothèque de **82 items** (courses, hygiène, ménage, admin, social, logistique, vêtements, numérique, sécurité) est instanciée en items suivis, chacun typé (`RECURRING` tous les X jours, `STOCK` avec seuil d'alerte, `DEADLINE` avec alerte J-X et renouvellement, `ONE_OFF`) et **assigné à un membre du couple** — le tableau de bord montre qui porte quoi, par catégorie, avec les retards/stocks bas.
+L'app va au-delà des tâches : l'onglet **Charge mentale** aide le couple à répartir la charge mentale du quotidien. Une bibliothèque de **131 items** en 12 catégories (alimentation & cuisine, hygiène & santé, ménage & logement, admin & finance, social, logistique & transport, vêtements, numérique, sécurité, poêle à pellets, animaux de compagnie, jardin) est instanciée en items suivis, chacun typé (`RECURRING` tous les X jours, `STOCK` avec seuil d'alerte, `DEADLINE` avec alerte J-X et renouvellement, `ONE_OFF`) et **assigné à un membre du couple** — le tableau de bord montre qui porte quoi, par catégorie, avec les retards/stocks bas.
 
 ## Arborescence
 

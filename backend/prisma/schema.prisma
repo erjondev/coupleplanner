@@ -49,9 +49,9 @@ enum DeviceType {
   WEB
 }
 
-// Catégories de charge mentale (les 9 domaines du quotidien d'un couple).
+// Catégories de charge mentale (les 12 domaines du quotidien d'un couple).
 enum MentalLoadCategory {
-  FOOD       // Alimentation & courses
+  FOOD       // Alimentation & courses / Cuisine
   HYGIENE    // Hygiène & santé
   HOME       // Ménage & entretien du logement
   ADMIN      // Administratif & financier
@@ -60,6 +60,9 @@ enum MentalLoadCategory {
   CLOTHING   // Vêtements & objets
   DIGITAL    // Énergie & numérique
   SAFETY     // Sécurité & prévention
+  POELE      // Poêle à pellets
+  PETS       // Animaux de compagnie
+  GARDEN     // Jardin
 }
 
 // Type d'item de charge mentale :

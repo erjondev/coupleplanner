@@ -39,15 +39,18 @@ export const MENTAL_LOAD_CATEGORIES = [
   'CLOTHING',
   'DIGITAL',
   'SAFETY',
+  'POELE',
+  'PETS',
+  'GARDEN',
 ] as const;
 export type MentalLoadCategoryValue = (typeof MENTAL_LOAD_CATEGORIES)[number];
 
 export const MENTAL_LOAD_ITEM_TYPES = ['RECURRING', 'STOCK', 'DEADLINE', 'ONE_OFF'] as const;
 export type MentalLoadItemTypeValue = (typeof MENTAL_LOAD_ITEM_TYPES)[number];
 
-/** Libellés français des 9 catégories de charge mentale. */
+/** Libellés français des 12 catégories de charge mentale. */
 export const MENTAL_LOAD_CATEGORY_LABELS: Record<MentalLoadCategoryValue, string> = {
-  FOOD: 'Alimentation & courses',
+  FOOD: 'Alimentation & courses / Cuisine',
   HYGIENE: 'Hygiène & santé',
   HOME: 'Ménage & logement',
   ADMIN: 'Administratif & financier',
@@ -56,6 +59,9 @@ export const MENTAL_LOAD_CATEGORY_LABELS: Record<MentalLoadCategoryValue, string
   CLOTHING: 'Vêtements & objets',
   DIGITAL: 'Énergie & numérique',
   SAFETY: 'Sécurité & prévention',
+  POELE: 'Poêle à pellets',
+  PETS: 'Animaux de compagnie',
+  GARDEN: 'Jardin',
 };
 
 // --- Helpers de validation (utilisés à la place de Object.values(EnumPrisma)) ---

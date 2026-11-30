@@ -15,7 +15,7 @@ export const CATEGORY_META: Record<
   MentalLoadCategory,
   { label: string; icon: IconName; color: string }
 > = {
-  FOOD: { label: 'Alimentation & courses', icon: 'cart', color: '#E67E22' },
+  FOOD: { label: 'Alimentation & courses / Cuisine', icon: 'cart', color: '#E67E22' },
   HYGIENE: { label: 'Hygiène & santé', icon: 'medical', color: '#3498DB' },
   HOME: { label: 'Ménage & logement', icon: 'home', color: '#9B59B6' },
   ADMIN: { label: 'Administratif & financier', icon: 'document-text', color: '#5D6D7E' },
@@ -24,6 +24,9 @@ export const CATEGORY_META: Record<
   CLOTHING: { label: 'Vêtements & objets', icon: 'shirt', color: '#D35400' },
   DIGITAL: { label: 'Énergie & numérique', icon: 'phone-portrait', color: '#2980B9' },
   SAFETY: { label: 'Sécurité & prévention', icon: 'shield-checkmark', color: '#C0392B' },
+  POELE: { label: 'Poêle à pellets', icon: 'flame', color: '#E74C3C' },
+  PETS: { label: 'Animaux de compagnie', icon: 'paw', color: '#8E44AD' },
+  GARDEN: { label: 'Jardin', icon: 'leaf', color: '#27AE60' },
 };
 
 /** Ordre d'affichage des catégories. */
@@ -37,6 +40,9 @@ export const CATEGORY_ORDER: MentalLoadCategory[] = [
   'CLOTHING',
   'DIGITAL',
   'SAFETY',
+  'POELE',
+  'PETS',
+  'GARDEN',
 ];
 
 export const ITEM_TYPE_META: Record<

@@ -135,7 +135,7 @@ async function main() {
       // Quelques états dérivés de démo
       if (item.title === 'Papier toilette') data.quantity = 1; // stock bas (seuil 2)
       if (item.title === 'Dentifrice') data.quantity = 0; // rupture
-      if (item.title === 'Sortir les poubelles le bon jour') {
+      if (item.title === 'Sortir les poubelles et le tri au bon jour') {
         data.lastDoneAt = new Date(now.getTime() - 10 * dayMs);
         data.nextDueAt = new Date(now.getTime() - 3 * dayMs); // en retard
       }
