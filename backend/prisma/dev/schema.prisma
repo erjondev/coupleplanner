@@ -14,8 +14,11 @@
 generator client {
   provider = "prisma-client-js"
   output   = "../dev-client"
-  // Dev local uniquement : le binaire natif de la machine suffit.
-  binaryTargets = ["native"]
+  // "native" suffit en dev local, mais on embarque aussi toutes les cibles Linux :
+  // en déploiement (Hostinger/GitHub, alwaysdata) le conteneur de build et le
+  // runtime Node peuvent détecter des plateformes différentes (debian vs
+  // rhel/CloudLinux vs musl), et il faut que le moteur correspondant soit présent.
+  binaryTargets = ["native", "debian-openssl-3.0.x", "rhel-openssl-3.0.x", "rhel-openssl-1.1.x", "rhel-openssl-1.0.x", "linux-musl-openssl-3.0.x", "linux-musl"]
 }
 
 datasource db {

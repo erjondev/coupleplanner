@@ -24,6 +24,15 @@ Le frontend et l'API étant sur **deux domaines différents**, le frontend appel
 en URL absolue (`EXPO_PUBLIC_API_URL=https://api.coupleplanner.fr`) et le CORS est restreint
 via `CORS_ORIGIN=https://coupleplanner.fr,https://www.coupleplanner.fr`.
 
+> ⚠️ **Plan Premium = pas d'app Node.js.** La fonctionnalité hPanel
+> *Setup Node.js App* n'existe que sur les plans **Business** et **Cloud** (sur Premium,
+> la recherche hPanel « node » ne renvoie rien). Deux options :
+> 1. **Upgrader le plan en Business** → la procédure ci-dessous s'applique telle quelle
+>    (sous-domaine `api.coupleplanner.fr` + app Node.js chez Hostinger) ;
+> 2. **Garder le plan Premium** et héberger l'API sur un hébergeur Node gratuit externe
+>    (ex: alwaysdata — voir `DEPLOY.md`), le frontend Hostinger pointant alors vers
+>    `EXPO_PUBLIC_API_URL=https://<api-externe>` avec `CORS_ORIGIN` ajusté côté API.
+
 ---
 
 ## 0. Prérequis dans hPanel (à faire une fois)
@@ -60,59 +69,62 @@ avec FileZilla, puis l'extraire via le File Manager comme ci-dessus.
 
 ---
 
-## 1. Backend — build local + upload
+## 1. Backend — déploiement GitHub sur `api.coupleplanner.fr` (méthode retenue)
 
-```bash
-cd backend
-./scripts/pack-for-hostinger.sh
-# Produit : coupleplanner-backend-hostinger.tar.gz (~146 Mo)
-# Le script génère le client Prisma SQLite avec 6 moteurs Linux (debian/rhel/musl,
-# openssl 1.x/3.x) pour couvrir CloudLinux, compile le TypeScript, embarque la base
-# seedée prisma/dev/dev.db, et retire les dépendances de dev + les moteurs macOS/PostgreSQL.
+Même mécanisme que le frontend, mais pour une **app Node.js** : Hostinger clone le dépôt,
+fait `yarn install` (le `postinstall` génère les deux clients Prisma avec **tous les
+moteurs Linux** — cf. `binaryTargets` dans `backend/prisma/dev/schema.prisma`) puis
+`yarn build` (`tsc` → `dist/`), et démarre `node dist/server.js` sur le sous-domaine.
 
-scp -P 65002 coupleplanner-backend-hostinger.tar.gz __SSH_USER__@__SSH_HOST__:~/
-ssh -p 65002 __SSH_USER__@__SSH_HOST__
-mkdir -p ~/coupleplanner-backend
-tar xzf ~/coupleplanner-backend-hostinger.tar.gz -C ~/coupleplanner-backend
-rm ~/coupleplanner-backend-hostinger.tar.gz
-exit
-# (sans SSH : plan B File Manager, section 0)
-```
+Création : hPanel → *Websites* → `api.coupleplanner.fr` → *GitHub* (déploiement lié au dépôt
+`erjondev/coupleplanner`, branche `master`). Si le sous-domaine existe déjà comme site PHP
+placeholder, supprime-le d'abord : hPanel → *Websites* → `api.coupleplanner.fr` → *Delete*.
 
-## 2. Créer l'application Node.js dans hPanel
-
-> **Le sous-domaine `api.coupleplanner.fr` répond actuellement en PHP** (« Bientôt
-> disponible », `x-powered-by: PHP/8.3.x`) : c'est le placeholder par défaut de tout
-> sous-domaine hPanel. **Ce n'est pas un conflit** — dès que l'app Node.js est créée
-> ci-dessous avec ce sous-domaine en *Application URL*, hPanel branche le sous-domaine
-> en reverse proxy vers le port de l'app Node et le PHP n'est plus servi. Si hPanel
-> refuse en disant que le domaine est déjà utilisé par un « site », supprime d'abord ce
-> site : hPanel → *Websites* → `api.coupleplanner.fr` → *Delete*, puis reviens créer
-> l'app Node.js.
-
-hPanel → *Advanced* → *Setup Node.js App* → *Create Application* :
+Réglages du formulaire « Paramètres de compilation et de sortie » (détectés : Express,
+Node 22.x, `dist/server.js`) :
 
 | Champ | Valeur |
 |---|---|
-| Node.js version | 20.x (ou 22.x) |
-| Application mode | **Production** |
-| Application root | `/home/__SSH_USER__/coupleplanner-backend` |
-| Application URL | `api.coupleplanner.fr` |
-| Application startup file | `dist/server.js` |
+| Préréglage de framework | Express (détecté, OK) |
+| Version de Node | `22.x` (OK) |
+| Répertoire root | `backend` (détecté, OK) |
+| Gestionnaire de paquets | `yarn` (OK) |
+| Fichier d'entrée | `dist/server.js` (détecté, OK) |
 
-→ **Save**, puis ouvrir la configuration de l'app et remplir **Environment variables** :
+**Variables d'environnement** :
 
 | Clé | Valeur |
 |---|---|
-| `DATABASE_URL` | `file:./dev.db` (résolu relativement au dossier du schéma → `prisma/dev/dev.db`) |
-| `JWT_SECRET` | `openssl rand -hex 32` (générer une valeur aléatoire longue) |
-| `CORS_ORIGIN` | `https://coupleplanner.fr,https://www.coupleplanner.fr` |
-| `GEMINI_API_KEY` | votre clé Gemini (optionnel — sans clé, repli automatique sur le mock) |
+| `DATABASE_URL` | `file:./prod.db` — base SQLite seedée **committée** dans le dépôt (`backend/prisma/dev/prod.db`), résolue relativement au dossier du schéma dev |
+| `JWT_SECRET` | `f991e3c9a3c1e76b00fa74dd0c1b66eb1c1a0292e0aaa16133e36c5764921d2c` (généré via `openssl rand -hex 32`) |
+| `PORT` | **laisser vide** — injecté automatiquement par Hostinger (`server.ts` écoute sur `process.env.PORT`) |
+| `GEMINI_API_KEY` | optionnel (sans clé, repli automatique sur le mock regex) |
+| `CORS_ORIGIN` | **`https://coupleplanner.fr,https://www.coupleplanner.fr`** — à ajouter via le bouton « + Ajouter » |
 
-> `PORT` est injecté automatiquement par hPanel ; [server.ts](backend/src/server.ts)
-> écoute dessus. Ne pas définir `IP`.
+> ⚠️ **Persistance de la base** : à chaque push, le redéploiement repart du contenu du
+> dépôt, donc `prod.db` revient à l'état seedé (comptes Alice & Bob). Acceptable pour la
+> démo. Pour persister les vraies données entre les déploiements, il faudra passer la
+> prod sur la base **MySQL** offerte par Hostinger (changement de schéma Prisma) ou un
+> stockage externe.
 
-→ **Restart application** (bouton en haut de la page de l'app).
+Vérification :
+```bash
+curl https://api.coupleplanner.fr/health        # {"status":"ok"}
+curl https://api.coupleplanner.fr/api/health    # idem (routes montées avec et sans /api)
+curl -s -X POST https://api.coupleplanner.fr/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"bob@demo.fr","password":"password123"}'   # doit renvoyer un JWT
+```
+
+### Annexe — méthode manuelle (paquet précompilé, plan Business requis)
+
+Sur un plan **Business**, *Advanced → Setup Node.js App* permet de faire tourner un dossier
+uploadé manuellement (sans GitHub) : build local via [backend/scripts/pack-for-hostinger.sh](backend/scripts/pack-for-hostinger.sh)
+(paquet `coupleplanner-backend-hostinger.tar.gz`), upload par `scp -P 65002` (le port 22 est
+fermé sur Hostinger partagé — 65002 ouvert) ou par le File Manager hPanel (plan B sans SSH),
+extraction dans `~/coupleplanner-backend`, puis app Node.js : root `/home/__SSH_USER__/coupleplanner-backend`,
+URL `api.coupleplanner.fr`, startup `dist/server.js`, mêmes variables d'environnement que ci-dessus
+(avec `DATABASE_URL=file:./prod.db`). Redémarrer l'app dans hPanel après chaque déploiement.
 
 Vérification :
 ```bash
@@ -120,7 +132,7 @@ curl https://api.coupleplanner.fr/health        # {"status":"ok"}
 curl https://api.coupleplanner.fr/api/health    # idem (routes montées avec et sans /api)
 ```
 
-## 3. Frontend — déploiement automatique depuis GitHub (recommandé)
+## 2. Frontend — déploiement automatique depuis GitHub (recommandé)
 
 hPanel → *Websites* → *coupleplanner.fr* → *GitHub* (déploiement lié au dépôt
 `erjondev/coupleplanner`, branche `master`) : à chaque push, Hostinger fait
@@ -158,7 +170,7 @@ EXPO_PUBLIC_API_URL="https://api.coupleplanner.fr" yarn build   # --clear déjà
 rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/public_html/
 ```
 
-## 4. Vérifications
+## 3. Vérifications
 
 - `https://api.coupleplanner.fr/health` → `{"status":"ok"}`
 - `https://coupleplanner.fr/` → écran de connexion
@@ -168,30 +180,26 @@ rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/public_ht
 
 ---
 
-## 5. Mettre à jour après un nouveau commit
+## 4. Mettre à jour après un nouveau commit
+
+**Rien à faire manuellement** : un `git push` sur `master` redéploie automatiquement
+le backend (section 1) et le frontend (section 2) via les déploiements GitHub.
 
 ```bash
-# Backend (en local)
-cd backend
-./scripts/pack-for-hostinger.sh
-scp -P 65002 coupleplanner-backend-hostinger.tar.gz __SSH_USER__@__SSH_HOST__:~/
-
-# Sur le serveur : NE PAS écraser la base de prod par celle du paquet
-ssh -p 65002 __SSH_USER__@__SSH_HOST__ "cp ~/coupleplanner-backend/prisma/dev/dev.db /tmp/dev.db.bak \
-  && tar xzf ~/coupleplanner-backend-hostinger.tar.gz -C ~/coupleplanner-backend \
-  && mv /tmp/dev.db.bak ~/coupleplanner-backend/prisma/dev/dev.db \
-  && rm ~/coupleplanner-backend-hostinger.tar.gz"
-# Puis "Restart application" dans hPanel (l'ancien process continue sinon)
-
-# Frontend : RIEN à faire — le prochain `git push` sur master redéploie
-# automatiquement le site via le déploiement GitHub (section 3).
-# Secours manuel : cd frontend && EXPO_PUBLIC_API_URL="https://api.coupleplanner.fr" yarn build
-# puis rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/public_html/
+git push origin master
 ```
 
-Pour repartir d'une base vierge en prod : ne restaure pas le `dev.db` ci-dessus et
-la base embarquée (seedée) fera l'affaire ; ou re-seedez en local
-(`yarn prisma:reset-dev`) puis re-déployez le paquet.
+Secours manuel pour le frontend (si le déploiement GitHub est en panne) :
+```bash
+cd frontend
+EXPO_PUBLIC_API_URL="https://api.coupleplanner.fr" yarn build
+rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/public_html/
+```
+
+> Rappel : chaque redéploiement remet la base SQLite `prod.db` à l'état seedé
+> (voir avertissement section 1). Pour repartir d'une base vierge en local :
+> `cd backend && yarn prisma:reset-dev`, puis copier `prisma/dev/dev.db` → `prisma/dev/prod.db`
+> et committer.
 
 ---
 
