@@ -81,6 +81,15 @@ exit
 
 ## 2. Créer l'application Node.js dans hPanel
 
+> **Le sous-domaine `api.coupleplanner.fr` répond actuellement en PHP** (« Bientôt
+> disponible », `x-powered-by: PHP/8.3.x`) : c'est le placeholder par défaut de tout
+> sous-domaine hPanel. **Ce n'est pas un conflit** — dès que l'app Node.js est créée
+> ci-dessous avec ce sous-domaine en *Application URL*, hPanel branche le sous-domaine
+> en reverse proxy vers le port de l'app Node et le PHP n'est plus servi. Si hPanel
+> refuse en disant que le domaine est déjà utilisé par un « site », supprime d'abord ce
+> site : hPanel → *Websites* → `api.coupleplanner.fr` → *Delete*, puis reviens créer
+> l'app Node.js.
+
 hPanel → *Advanced* → *Setup Node.js App* → *Create Application* :
 
 | Champ | Valeur |
