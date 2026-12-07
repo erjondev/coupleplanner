@@ -199,19 +199,26 @@ rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/domains/c
 
 ## 4. Mettre à jour après un nouveau commit
 
-**Rien à faire manuellement** : un `git push` sur `master` redéploie automatiquement
-le backend (section 1) et le frontend (section 2) via les déploiements GitHub.
+**Backend : un `git push` suffit** — le déploiement GitHub Node redéploie `api.coupleplanner.fr`
+(vérifié en prod : `/health` OK après push).
 
 ```bash
 git push origin master
 ```
 
-Secours manuel pour le frontend (si le déploiement GitHub est en panne) :
+**Frontend : publication manuelle par rsync** — constaté en prod : le déploiement GitHub
+statique ne publie que le `.htaccess` dans le docroot (le contenu de `dist/` n'arrive pas,
+`https://coupleplanner.fr/` → 403). À chaque changement de frontend :
+
 ```bash
 cd frontend
 EXPO_PUBLIC_API_URL="https://api.coupleplanner.fr" yarn build
-rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/domains/coupleplanner.fr/public_html/
+rsync -az --delete -e "ssh -p 65002" dist/ u734212313@91.108.101.47:~/domains/coupleplanner.fr/public_html/
+curl -s -o /dev/null -w "%{http_code}\n" https://coupleplanner.fr/   # 200 attendu
 ```
+
+> Si un push redéploie le frontend et casse le site (403 de retour), c'est que le déploiement
+> GitHub a vidé le docroot sans tout republier — refaire le `rsync` ci-dessus.
 
 > Rappel : chaque redéploiement remet la base SQLite `prod.db` à l'état seedé
 > (voir avertissement section 1). Pour repartir d'une base vierge en local :
