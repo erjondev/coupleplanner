@@ -183,6 +183,13 @@ rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/public_ht
 ## 3. Vérifications
 
 - `https://api.coupleplanner.fr/health` → `{"status":"ok"}`
+- `https://coupleplanner.fr/` → 403 + `/index.html` → 404 = **docroot vide** : le build
+  GitHub est vert mais les fichiers ne sont pas dans le dossier servi. Diagnostic SSH
+  (`ssh -p 65002 <user>@<hote>`) : `find ~ -maxdepth 5 -name metadata.json -not -path "*/node_modules/*"`
+  pour trouver où le déploiement publie, comparer avec `ls ~/public_html` et
+  `ls ~/domains/coupleplanner.fr/public_html`. Correctifs : repointer le document root du
+  domaine (hPanel → Websites → coupleplanner.fr) vers le dossier de publication, ou publier
+  manuellement : `rsync -az --delete -e "ssh -p 65002" frontend/dist/ <user>@<hote>:~/public_html/`
 - `https://coupleplanner.fr/` → écran de connexion
 - `https://coupleplanner.fr/login` en direct → pas de 404 (fallback SPA)
 - Connexion `bob@demo.fr` / `password123` → succès, **aucune erreur CORS** dans la console navigateur
