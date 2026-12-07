@@ -89,6 +89,7 @@ Node 22.x, `dist/server.js`) :
 | Version de Node | `22.x` (OK) |
 | Répertoire root | `backend` (détecté, OK) |
 | Gestionnaire de paquets | `yarn` (OK) |
+| **Commande de compilation** | **`yarn build`** — obligatoire ! Par défaut Hostinger met « none » pour une app Express, le TypeScript n'est pas compilé et le build échoue avec `ERROR: Entry file not found` (`dist/` n'existe pas). `yarn build` = `tsc` → génère `dist/`. |
 | Fichier d'entrée | `dist/server.js` (détecté, OK) |
 
 **Variables d'environnement** :
