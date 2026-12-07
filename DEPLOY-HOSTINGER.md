@@ -89,8 +89,17 @@ Node 22.x, `dist/server.js`) :
 | Version de Node | `22.x` (OK) |
 | Répertoire root | `backend` (détecté, OK) |
 | Gestionnaire de paquets | `yarn` (OK) |
-| **Commande de compilation** | **`yarn build`** — obligatoire ! Par défaut Hostinger met « none » pour une app Express, le TypeScript n'est pas compilé et le build échoue avec `ERROR: Entry file not found` (`dist/` n'existe pas). `yarn build` = `tsc` → génère `dist/`. |
+| Commande de compilation | laissée à « none » volontairement (voir ci-dessous) |
 | Fichier d'entrée | `dist/server.js` (détecté, OK) |
+
+> **Pourquoi le build échoue sans ça** : avec le préréglage « Express », hPanel met
+> *Build command: none* et **verrouille le champ** (non modifiable). Le TypeScript n'est
+> alors pas compilé → `ERROR: Entry file not found`. Contournement retenu, côté code :
+> le `postinstall` de `backend/package.json` fait désormais
+> `prisma generate && prisma generate --schema=prisma/dev/schema.prisma && yarn build`,
+> donc `yarn install` (toujours exécuté au build) génère `dist/` via `tsc` même avec
+> « Build command: none ». Alternative si hPanel le permet : passer le préréglage en
+> « Autre/Personnalisé » et saisir `yarn build` comme commande de compilation.
 
 **Variables d'environnement** :
 
