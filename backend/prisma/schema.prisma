@@ -3,19 +3,29 @@
 //   - Mon Espace   -> Environment PRIVATE lié à un user
 //   - Notre Espace -> Environment SHARED du couple (user_id = null)
 //   - Son Espace   -> vue filtrée des tâches SHARED assignées au partenaire
+//
+// PRODUCTION : MySQL (Hostinger, hébergement mutualisé hPanel — pas de PostgreSQL).
+// Spécificités MySQL prises en compte ici :
+//   - un `String` Prisma devient un `varchar(191)` en MySQL (et non un TEXT illimité
+//     comme en PostgreSQL) : les champs texte libres passent en `@db.Text` ;
+//   - les colonnes avec contrainte UNIQUE (email, invite_code, calendar_feed_token,
+//     couple (user_id, token)) restent en varchar(191) — MySQL exige une longueur
+//     indexable et 191*4 octets tient dans la limite InnoDB (3072 octets en utf8mb4) ;
+//   - les clés primaires UUID passent en `@db.Char(36)` ;
+//   - les enums Prisma sont des ENUM MySQL natifs (supportés), `@default(uuid())`
+//     est généré côté client (MySQL n'a pas de fonction uuid() en DEFAULT).
 
 generator client {
   provider = "prisma-client-js"
   // "native" = binaire pour la machine qui lance `prisma generate` (dev local).
-  // Le serveur alwaysdata a "OpenSSL 3.0.20" en SSH, mais le bac d'exécution
-  // réel des sites Node.js s'est avéré différent : Prisma y détecte
-  // "debian-openssl-1.0.x" au runtime (constaté en prod, cf. DEPLOY.md).
-  // On embarque les deux variantes pour ne pas dépendre de cette incohérence.
-  binaryTargets = ["native", "debian-openssl-3.0.x", "debian-openssl-1.0.x"]
+  // En prod Hostinger (CloudLinux = famille rhel) et sur le conteneur de build
+  // GitHub (debian), le moteur détecté peut différer : on embarque toutes les
+  // variantes Linux courantes, comme pour le schéma dev.
+  binaryTargets = ["native", "debian-openssl-3.0.x", "debian-openssl-1.0.x", "rhel-openssl-3.0.x", "rhel-openssl-1.1.x", "rhel-openssl-1.0.x", "linux-musl-openssl-3.0.x", "linux-musl"]
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -78,7 +88,7 @@ enum MentalLoadItemType {
 }
 
 model Couple {
-  id        String   @id @default(uuid())
+  id        String   @id @default(uuid()) @db.Char(36)
   createdAt DateTime @default(now()) @map("created_at")
   // Code court partagé au partenaire pour rejoindre le couple.
   // Nullable pour compat migration ; généré à la création via signup.
@@ -92,11 +102,11 @@ model Couple {
 }
 
 model User {
-  id           String  @id @default(uuid())
+  id           String  @id @default(uuid()) @db.Char(36)
   email        String  @unique
   passwordHash String  @map("password_hash")
   name         String
-  coupleId     String? @map("couple_id")
+  coupleId     String? @map("couple_id") @db.Char(36)
   // Jeton secret d'abonnement au flux ICS (URL privée collée dans Google/Apple
   // Agenda). Généré à la demande ; sa présence dans l'URL EST le contrôle d'accès
   // (les apps calendrier ne peuvent pas envoyer d'en-tête d'auth). Régénérable
@@ -119,10 +129,10 @@ model User {
 }
 
 model Environment {
-  id       String          @id @default(uuid())
-  coupleId String          @map("couple_id")
+  id       String          @id @default(uuid()) @db.Char(36)
+  coupleId String          @map("couple_id") @db.Char(36)
   // null => espace commun du couple (SHARED)
-  userId   String?         @map("user_id")
+  userId   String?         @map("user_id") @db.Char(36)
   type     EnvironmentType
 
   couple Couple @relation(fields: [coupleId], references: [id], onDelete: Cascade)
@@ -133,16 +143,16 @@ model Environment {
 }
 
 model Task {
-  id            String     @id @default(uuid())
-  environmentId String     @map("environment_id")
-  title         String
-  description   String?
+  id            String     @id @default(uuid()) @db.Char(36)
+  environmentId String     @map("environment_id") @db.Char(36)
+  title         String     @db.Text
+  description   String?    @db.Text
   status        TaskStatus @default(TODO)
   startDatetime DateTime?  @map("start_datetime")
   endDatetime   DateTime?  @map("end_datetime")
   isAllDay      Boolean    @default(false) @map("is_all_day")
-  createdBy     String     @map("created_by")
-  assignedTo    String?    @map("assigned_to")
+  createdBy     String     @map("created_by") @db.Char(36)
+  assignedTo    String?    @map("assigned_to") @db.Char(36)
   // Proposition d'activité au partenaire (cf. enum ProposalStatus). Par défaut
   // NONE : les tâches ordinaires ne sont pas des propositions.
   proposalStatus ProposalStatus @default(NONE) @map("proposal_status")
@@ -157,12 +167,12 @@ model Task {
 }
 
 model MentalLoadItem {
-  id          String              @id @default(uuid())
-  coupleId    String              @map("couple_id")
+  id          String              @id @default(uuid()) @db.Char(36)
+  coupleId    String              @map("couple_id") @db.Char(36)
   category    MentalLoadCategory
   type        MentalLoadItemType  @map("type")
-  title       String
-  description String?
+  title       String              @db.Text
+  description String?             @db.Text
   // RECURRING : tous les X jours (7 par défaut). nextDueAt est recalculé à
   // chaque validation (lastDoneAt + frequencyDays).
   frequencyDays Int?              @map("frequency_days")
@@ -177,7 +187,7 @@ model MentalLoadItem {
   fullQuantity Int?                @map("full_quantity")
   unit         String?             @map("unit")
   // Porteur de la charge mentale (null = non assigné / partagé).
-  ownerId String?                 @map("owner_id")
+  ownerId String?                 @map("owner_id") @db.Char(36)
   // Statut du cycle courant (réutilise TaskStatus : TODO / IN_PROGRESS / DONE).
   status      TaskStatus          @default(TODO)
   lastDoneAt  DateTime?           @map("last_done_at")
@@ -193,8 +203,11 @@ model MentalLoadItem {
 }
 
 model NotificationToken {
-  id         String     @id @default(uuid())
-  userId     String     @map("user_id")
+  id         String     @id @default(uuid()) @db.Char(36)
+  userId     String     @map("user_id") @db.Char(36)
+  // varchar(191) volontairement (pas @db.Text) : la contrainte @@unique([userId, token])
+  // exige une colonne indexable à longueur fixe. Un token push Expo (~160-180 caractères)
+  // tient dans cette limite.
   token      String
   deviceType DeviceType @map("device_type")
 

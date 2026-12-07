@@ -12,6 +12,7 @@
     "prisma:migrate": "prisma migrate dev --name init",
     "prisma:migrate:dev-db": "prisma migrate dev --schema=prisma/dev/schema.prisma --name dev_sqlite",
     "prisma:deploy": "prisma migrate deploy",
+    "migrate:sqlite-to-mysql": "ts-node scripts/migrate-sqlite-to-mysql.ts",
     "prisma:reset-dev": "prisma migrate reset --schema=prisma/dev/schema.prisma --force && yarn seed",
     "seed": "ts-node prisma/seed.ts"
   },
