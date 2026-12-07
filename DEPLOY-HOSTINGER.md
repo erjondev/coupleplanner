@@ -112,8 +112,12 @@ Node 22.x, `dist/server.js`) :
 | `CORS_ORIGIN` | **`https://coupleplanner.fr,https://www.coupleplanner.fr`** — à ajouter via le bouton « + Ajouter » |
 
 > ⚠️ **Persistance de la base** : à chaque push, le redéploiement repart du contenu du
-> dépôt, donc `prod.db` revient à l'état seedé (comptes Alice & Bob). Acceptable pour la
-> démo. Pour persister les vraies données entre les déploiements, il faudra passer la
+> dépôt, donc `prod.db` revient à l'état seedé (comptes Alice & Bob). Conséquence concrète
+> : **un code d'invitation créé avant un push devient « invalide » après le push** (le couple
+> qui le portait a été remis à zéro). Test du code d'invitation : créer le compte A, noter le
+> code, faire rejoindre le compte B **sans push entre les deux**. Vérifié en prod : signup A
+> → `inviteCode` renvoyé, `/api/auth/me` le renvoie aussi, signup B avec ce code → rejoint le
+> couple. Pour persister les vraies données entre les déploiements, il faudra passer la
 > prod sur la base **MySQL** offerte par Hostinger (changement de schéma Prisma) ou un
 > stockage externe.
 
