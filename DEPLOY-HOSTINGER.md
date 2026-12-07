@@ -177,7 +177,7 @@ Le répertoire servi contiendra le `.htaccess` de fallback SPA (copié depuis
 cd frontend
 yarn install
 EXPO_PUBLIC_API_URL="https://api.coupleplanner.fr" yarn build   # --clear déjà dans le script (évite le cache Metro)
-rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/public_html/
+rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/domains/coupleplanner.fr/public_html/
 ```
 
 ## 3. Vérifications
@@ -189,7 +189,7 @@ rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/public_ht
   pour trouver où le déploiement publie, comparer avec `ls ~/public_html` et
   `ls ~/domains/coupleplanner.fr/public_html`. Correctifs : repointer le document root du
   domaine (hPanel → Websites → coupleplanner.fr) vers le dossier de publication, ou publier
-  manuellement : `rsync -az --delete -e "ssh -p 65002" frontend/dist/ <user>@<hote>:~/public_html/`
+  manuellement : `rsync -az --delete -e "ssh -p 65002" frontend/dist/ <user>@<hote>:~/domains/coupleplanner.fr/public_html/`
 - `https://coupleplanner.fr/` → écran de connexion
 - `https://coupleplanner.fr/login` en direct → pas de 404 (fallback SPA)
 - Connexion `bob@demo.fr` / `password123` → succès, **aucune erreur CORS** dans la console navigateur
@@ -210,7 +210,7 @@ Secours manuel pour le frontend (si le déploiement GitHub est en panne) :
 ```bash
 cd frontend
 EXPO_PUBLIC_API_URL="https://api.coupleplanner.fr" yarn build
-rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/public_html/
+rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/domains/coupleplanner.fr/public_html/
 ```
 
 > Rappel : chaque redéploiement remet la base SQLite `prod.db` à l'état seedé
