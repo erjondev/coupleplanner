@@ -31,6 +31,13 @@ via `CORS_ORIGIN=https://coupleplanner.fr,https://www.coupleplanner.fr`.
 1. **Activer SSH** : hPanel → *Advanced* → *SSH Access* → ON, définir un mot de passe.
    Noter : **hôte SSH**, **port** et **user** (affichés dans cette page ou sur le Dashboard).
    Remplacer ci-dessous `__SSH_USER__` et `__SSH_HOST__`.
+   > **Le port 22 est fermé** sur l'hébergement partagé Hostinger (testé :
+   > `91.108.101.47:22` ne répond pas). Le SSH écoute sur le **port 65002**
+   > (ouvert, confirmé) — hPanel l'indique dans *SSH Access*. Utilise
+   > systématiquement `-p 65002` (ssh) / `-P 65002` (scp, P majuscule) :
+   > `ssh -p 65002 __SSH_USER__@__SSH_HOST__`.
+   > Si même le 65002 est filtré par ton FAI, passe par le **plan B sans SSH**
+   > ci-dessous (File Manager hPanel ou FTP port 21, lui ouvert).
 2. **Créer le sous-domaine API** : hPanel → *Domains* → *Subdomains* → créer `api.coupleplanner.fr`.
    (Son document root sera ignoré : l'app Node.js prend le relais sur ce sous-domaine.)
 3. hPanel émet automatiquement un **certificat SSL gratuit** (Let's Encrypt) pour le
@@ -38,6 +45,18 @@ via `CORS_ORIGIN=https://coupleplanner.fr,https://www.coupleplanner.fr`.
    (hPanel → *Security* → *SSL*).
 
 En local : `yarn` installé, `rsync` (préinstallé sur macOS/Linux).
+
+### Plan B : upload sans SSH (File Manager hPanel)
+
+Si le SSH est bloqué des deux côtés, tout se fait dans le navigateur :
+1. hPanel → *Files* → *File Manager* → créer le dossier `coupleplanner-backend` à la racine.
+2. Bouton **Upload** → envoyer `backend/coupleplanner-backend-hostinger.tar.gz` (~146 Mo).
+3. Clic droit sur l'archive → **Extract** → extraire dans `coupleplanner-backend/`.
+4. Supprimer l'archive. Le reste (app Node.js + variables) se fait entièrement dans hPanel.
+
+Variante si l'upload web est limité en taille : hPanel → *Files* → *FTP Accounts* →
+créer un compte FTP (hôte = `__SSH_HOST__`, **port 21**, ouvert), uploader l'archive
+avec FileZilla, puis l'extraire via le File Manager comme ci-dessus.
 
 ---
 
@@ -51,12 +70,13 @@ cd backend
 # openssl 1.x/3.x) pour couvrir CloudLinux, compile le TypeScript, embarque la base
 # seedée prisma/dev/dev.db, et retire les dépendances de dev + les moteurs macOS/PostgreSQL.
 
-scp coupleplanner-backend-hostinger.tar.gz __SSH_USER__@__SSH_HOST__:~/
-ssh __SSH_USER__@__SSH_HOST__
+scp -P 65002 coupleplanner-backend-hostinger.tar.gz __SSH_USER__@__SSH_HOST__:~/
+ssh -p 65002 __SSH_USER__@__SSH_HOST__
 mkdir -p ~/coupleplanner-backend
 tar xzf ~/coupleplanner-backend-hostinger.tar.gz -C ~/coupleplanner-backend
 rm ~/coupleplanner-backend-hostinger.tar.gz
 exit
+# (sans SSH : plan B File Manager, section 0)
 ```
 
 ## 2. Créer l'application Node.js dans hPanel
@@ -126,7 +146,7 @@ Le répertoire servi contiendra le `.htaccess` de fallback SPA (copié depuis
 cd frontend
 yarn install
 EXPO_PUBLIC_API_URL="https://api.coupleplanner.fr" yarn build   # --clear déjà dans le script (évite le cache Metro)
-rsync -az --delete dist/ __SSH_USER__@__SSH_HOST__:~/public_html/
+rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/public_html/
 ```
 
 ## 4. Vérifications
@@ -145,10 +165,10 @@ rsync -az --delete dist/ __SSH_USER__@__SSH_HOST__:~/public_html/
 # Backend (en local)
 cd backend
 ./scripts/pack-for-hostinger.sh
-scp coupleplanner-backend-hostinger.tar.gz __SSH_USER__@__SSH_HOST__:~/
+scp -P 65002 coupleplanner-backend-hostinger.tar.gz __SSH_USER__@__SSH_HOST__:~/
 
 # Sur le serveur : NE PAS écraser la base de prod par celle du paquet
-ssh __SSH_USER__@__SSH_HOST__ "cp ~/coupleplanner-backend/prisma/dev/dev.db /tmp/dev.db.bak \
+ssh -p 65002 __SSH_USER__@__SSH_HOST__ "cp ~/coupleplanner-backend/prisma/dev/dev.db /tmp/dev.db.bak \
   && tar xzf ~/coupleplanner-backend-hostinger.tar.gz -C ~/coupleplanner-backend \
   && mv /tmp/dev.db.bak ~/coupleplanner-backend/prisma/dev/dev.db \
   && rm ~/coupleplanner-backend-hostinger.tar.gz"
@@ -157,7 +177,7 @@ ssh __SSH_USER__@__SSH_HOST__ "cp ~/coupleplanner-backend/prisma/dev/dev.db /tmp
 # Frontend : RIEN à faire — le prochain `git push` sur master redéploie
 # automatiquement le site via le déploiement GitHub (section 3).
 # Secours manuel : cd frontend && EXPO_PUBLIC_API_URL="https://api.coupleplanner.fr" yarn build
-# puis rsync -az --delete dist/ __SSH_USER__@__SSH_HOST__:~/public_html/
+# puis rsync -az --delete -e "ssh -p 65002" dist/ __SSH_USER__@__SSH_HOST__:~/public_html/
 ```
 
 Pour repartir d'une base vierge en prod : ne restaure pas le `dev.db` ci-dessus et
