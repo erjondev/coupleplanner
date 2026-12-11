@@ -20,13 +20,3 @@ export function useIsWideWeb(): boolean {
   const { width } = useWindowDimensions();
   return Platform.OS === 'web' && width >= WIDE_BREAKPOINT;
 }
-
-/** Nombre de colonnes de la grille de tâches selon la largeur (web uniquement). */
-export function useTaskColumns(): number {
-  const { width } = useWindowDimensions();
-  if (Platform.OS !== 'web') return 1;
-  const usable = width - SIDEBAR_WIDTH;
-  if (width < WIDE_BREAKPOINT) return 1;
-  if (usable >= 1000) return 3;
-  return 2;
-}

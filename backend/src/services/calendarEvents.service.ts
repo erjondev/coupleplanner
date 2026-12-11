@@ -9,7 +9,6 @@ export type CalendarEvent =
       id: string;
       visibility: 'mine' | 'ours';
       title: string;
-      status: string;
       description: string | null;
       start: string;
       end: string | null;
@@ -29,9 +28,9 @@ export type CalendarEvent =
  * Récupère les événements datés du couple qui chevauchent [from, to], en
  * appliquant la confidentialité CÔTÉ SERVEUR (source unique de vérité,
  * partagée par l'API JSON et le flux ICS) :
- *  - mes tâches privées : complètes
- *  - tâches communes     : complètes
- *  - tâches privées du partenaire : opaques (« Occupé », sans titre)
+ *  - mes événements privés : complets
+ *  - événements communs     : complets
+ *  - événements privés du partenaire : opaques (« Occupé », sans titre)
  *
  * Ne JAMAIS sélectionner d'autre champ de l'espace PRIVATE du partenaire que
  * le créneau horaire (cf. règle de confidentialité, CLAUDE.md).
@@ -43,7 +42,7 @@ export async function buildCoupleCalendarEvents(
   to: Date
 ): Promise<CalendarEvent[]> {
   // Chevauchement : start <= to ET (end >= from OU end null avec start >= from).
-  const tasks = await prisma.task.findMany({
+  const events = await prisma.calendarEvent.findMany({
     where: {
       environment: { coupleId },
       startDatetime: { not: null, lte: to },
@@ -56,7 +55,7 @@ export async function buildCoupleCalendarEvents(
     orderBy: { startDatetime: 'asc' },
   });
 
-  return tasks.map((t) => {
+  return events.map((t) => {
     const start = t.startDatetime!.toISOString();
     const end = t.endDatetime ? t.endDatetime.toISOString() : null;
 
@@ -70,7 +69,6 @@ export async function buildCoupleCalendarEvents(
       id: t.id,
       visibility: t.environment.type === 'SHARED' ? 'ours' : 'mine',
       title: t.title,
-      status: t.status,
       description: t.description,
       start,
       end,

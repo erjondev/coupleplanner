@@ -54,8 +54,8 @@ model User {
 
   couple             Couple?             @relation(fields: [coupleId], references: [id])
   environments       Environment[]
-  createdTasks       Task[]              @relation("TaskCreatedBy")
-  assignedTasks      Task[]              @relation("TaskAssignedTo")
+  createdEvents      CalendarEvent[]     @relation("EventCreatedBy")
+  assignedEvents     CalendarEvent[]     @relation("EventAssignedTo")
   notificationTokens NotificationToken[]
   ownedMentalLoadItems MentalLoadItem[] @relation("MentalLoadOwner")
 
@@ -73,18 +73,16 @@ model Environment {
 
   couple Couple @relation(fields: [coupleId], references: [id], onDelete: Cascade)
   user   User?  @relation(fields: [userId], references: [id])
-  tasks  Task[]
+  events CalendarEvent[]
 
   @@map("environments")
 }
 
-model Task {
+model CalendarEvent {
   id            String    @id @default(uuid())
   environmentId String    @map("environment_id")
   title         String
   description   String?
-  // 'TODO' | 'IN_PROGRESS' | 'DONE' (String, cf. enums.ts)
-  status        String    @default("TODO")
   startDatetime DateTime? @map("start_datetime")
   endDatetime   DateTime? @map("end_datetime")
   isAllDay      Boolean   @default(false) @map("is_all_day")
@@ -95,8 +93,8 @@ model Task {
   createdAt     DateTime  @default(now()) @map("created_at")
 
   environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
-  creator     User        @relation("TaskCreatedBy", fields: [createdBy], references: [id])
-  assignee    User?       @relation("TaskAssignedTo", fields: [assignedTo], references: [id])
+  creator     User        @relation("EventCreatedBy", fields: [createdBy], references: [id])
+  assignee    User?       @relation("EventAssignedTo", fields: [assignedTo], references: [id])
 
   @@index([environmentId, startDatetime])
   @@map("tasks")
@@ -120,7 +118,6 @@ model MentalLoadItem {
   fullQuantity Int?      @map("full_quantity")
   unit         String?   @map("unit")
   ownerId      String?   @map("owner_id")
-  // 'TODO' | 'IN_PROGRESS' | 'DONE' (String, cf. enums.ts)
   status      String    @default("TODO")
   lastDoneAt  DateTime? @map("last_done_at")
   nextDueAt   DateTime? @map("next_due_at")

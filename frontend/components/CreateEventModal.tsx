@@ -1,5 +1,5 @@
 /**
- * Création rapide d'une tâche/événement, avec une date pré-remplie
+ * Création rapide d'un événement, avec une date pré-remplie
  * (utilisé depuis l'agenda : « + » sur un jour sélectionné).
  */
 import React, { useEffect, useState } from 'react';
@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import DateTimePicker from './PlatformDateTimePicker';
 import { Ionicons } from '@expo/vector-icons';
-import { createTask } from '../lib/api';
+import { createEvent } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { notify } from '../lib/notify';
 import { COLORS } from '../lib/theme';
@@ -35,7 +35,7 @@ interface Props {
   onCreated: () => void;
 }
 
-export default function CreateTaskModal({ day, onClose, onCreated }: Props) {
+export default function CreateEventModal({ day, onClose, onCreated }: Props) {
   const { partner } = useAuth();
   const [title, setTitle] = useState('');
   const [space, setSpace] = useState<SpaceChoice>('SHARED');
@@ -73,7 +73,7 @@ export default function CreateTaskModal({ day, onClose, onCreated }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const result = await createTask({
+      const result = await createEvent({
         title: title.trim(),
         environment_type: isProposal || space !== 'PRIVATE' ? 'SHARED' : 'PRIVATE',
         assign_to_partner: !isProposal && space === 'SHARED_PARTNER',
@@ -118,7 +118,7 @@ export default function CreateTaskModal({ day, onClose, onCreated }: Props) {
             style={styles.input}
             value={title}
             onChangeText={setTitle}
-            placeholder="Ex : Dîner au restaurant"
+            placeholder="Ex : Rendez-vous médecin"
             placeholderTextColor="#999"
             autoFocus
           />

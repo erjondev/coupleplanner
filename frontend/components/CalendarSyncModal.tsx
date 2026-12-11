@@ -113,7 +113,7 @@ export default function CalendarSyncModal({ visible, onClose }: Props) {
           </View>
 
           <Text style={styles.intro}>
-            Ajoutez ce lien dans votre application Agenda habituelle. Vos tâches CouplePlanner y
+            Ajoutez ce lien dans votre application Agenda habituelle. Vos événements CouplePlanner y
             apparaîtront et se mettront à jour automatiquement.
           </Text>
 

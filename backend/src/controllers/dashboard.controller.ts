@@ -1,9 +1,9 @@
 /**
  * GET /api/dashboard — page d'accueil ("Accueil").
  *
- * Renvoie ce qui doit être fait AUJOURD'HUI pour l'utilisateur connecté :
- *  - `tasks`        : tâches non terminées, datées aujourd'hui ou en retard,
- *                     annotées de leur espace ('mine' | 'ours' | 'partner') et
+ * Renvoie ce qui est prévu AUJOURD'HUI pour l'utilisateur connecté :
+ *  - `events`       : événements datés aujourd'hui ou en retard (dans le passé),
+ *                     annotés de leur espace ('mine' | 'ours' | 'partner') et
  *                     d'un flag `isOverdue`. Seuls MON environnement privé et
  *                     l'environnement commun sont lus — JAMAIS le privé du
  *                     partenaire (même règle de confidentialité que /calendar).
@@ -21,8 +21,8 @@ type ItemWithOwner = Prisma.MentalLoadItemGetPayload<{
   include: { owner: { select: { id: true; name: true } } };
 }>;
 
-// Statuts de proposition cachés des espaces (mêmes littéraux que tasks.controller :
-// compatibles enum Postgres prod et String dev SQLite).
+// Statuts de proposition cachés des espaces (mêmes littéraux que events.controller :
+// compatibles enum MySQL prod et String dev SQLite).
 const HIDDEN_PROPOSAL_STATUSES = {
   in: ['PENDING', 'DECLINED'] as ('PENDING' | 'DECLINED')[],
 };
@@ -42,15 +42,14 @@ export async function getDashboard(req: Request, res: Response) {
   });
   const partnerId = partner?.id ?? null;
 
-  // Tâches non terminées dont le début est aujourd'hui ou avant (en retard).
-  const rows = await prisma.task.findMany({
+  // Événements dont le début est aujourd'hui ou avant (passés = en retard).
+  const rows = await prisma.calendarEvent.findMany({
     where: {
       environment: { coupleId },
       OR: [
         { environment: { type: 'PRIVATE', userId } },
         { environment: { type: 'SHARED' } },
       ],
-      status: { not: 'DONE' },
       NOT: { proposalStatus: HIDDEN_PROPOSAL_STATUSES },
       startDatetime: { lte: endOfToday },
     },
@@ -61,15 +60,15 @@ export async function getDashboard(req: Request, res: Response) {
     },
   });
 
-  const tasks = rows.map(({ environment, ...task }) => ({
-    ...task,
-    // Espace perçu par l'utilisateur connecté (même mapping que les onglets).
+  const events = rows.map(({ environment, ...event }) => ({
+    ...event,
+    // Espace perçu par l'utilisateur connecté (même mapping que l'agenda).
     space: (environment.type === 'PRIVATE'
       ? 'mine'
-      : task.assignedTo && task.assignedTo === partnerId
+      : event.assignedTo && event.assignedTo === partnerId
         ? 'partner'
         : 'ours') as 'mine' | 'ours' | 'partner',
-    isOverdue: task.startDatetime !== null && task.startDatetime < startOfToday,
+    isOverdue: event.startDatetime !== null && event.startDatetime < startOfToday,
   }));
 
   // Charge mentale : items qui demandent attention aujourd'hui, triés comme
@@ -93,7 +92,7 @@ export async function getDashboard(req: Request, res: Response) {
       return b.createdAt.getTime() - a.createdAt.getTime();
     });
 
-  const pendingProposals = await prisma.task.count({
+  const pendingProposals = await prisma.calendarEvent.count({
     where: {
       environment: { coupleId },
       proposalStatus: 'PENDING',
@@ -103,7 +102,7 @@ export async function getDashboard(req: Request, res: Response) {
 
   return res.json({
     date: startOfToday.toISOString(),
-    tasks,
+    events,
     mentalLoad,
     pendingProposals,
   });

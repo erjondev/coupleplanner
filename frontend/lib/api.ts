@@ -6,9 +6,9 @@
 import {
   AuthSession,
   CalendarEvent,
+  CreateEventPayload,
+  CreateEventResponse,
   CreateMentalLoadItemPayload,
-  CreateTaskPayload,
-  CreateTaskResponse,
   DashboardResponse,
   MentalLoadCatalogCategory,
   MentalLoadFilter,
@@ -17,10 +17,9 @@ import {
   ProposalsResponse,
   SignupPayload,
   Space,
-  Task,
-  TaskStatus,
+  Event,
+  UpdateEventPayload,
   UpdateMentalLoadItemPayload,
-  UpdateTaskPayload,
   VoiceAnalysis,
 } from '../types';
 
@@ -90,59 +89,52 @@ export function resetPassword(email: string, code: string, password: string) {
 
 // --- Accueil (dashboard) ---
 
-/** Contenu de la page d'accueil : tâches du jour, charge mentale du jour, propositions en attente. */
+/** Contenu de la page d'accueil : événements du jour, charge mentale du jour, propositions en attente. */
 export function getDashboard() {
   return request<DashboardResponse>('/api/dashboard');
 }
 
-// --- Tâches ---
+// --- Événements (agenda) ---
 
-export function getTasks(space: Space) {
-  return request<{ tasks: Task[] }>(`/api/tasks?space=${space}`);
+export function getEvents(space: Space) {
+  return request<{ events: Event[] }>(`/api/events?space=${space}`);
 }
 
-export function createTask(payload: CreateTaskPayload) {
-  return request<CreateTaskResponse>('/api/tasks', {
+export function createEvent(payload: CreateEventPayload) {
+  return request<CreateEventResponse>('/api/events', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
-export function updateTaskStatus(id: string, status: TaskStatus) {
-  return request<{ task: Task }>(`/api/tasks/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ status }),
-  });
-}
-
-/** Mise à jour partielle d'une tâche (titre, description, statut...). */
-export function updateTask(id: string, payload: UpdateTaskPayload) {
-  return request<CreateTaskResponse>(`/api/tasks/${id}`, {
+/** Mise à jour partielle d'un événement (titre, description, créneau...). */
+export function updateEvent(id: string, payload: UpdateEventPayload) {
+  return request<CreateEventResponse>(`/api/events/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
 }
 
-/** Suppression d'une tâche. */
-export function deleteTask(id: string) {
-  return request<void>(`/api/tasks/${id}`, { method: 'DELETE' });
+/** Suppression d'un événement. */
+export function deleteEvent(id: string) {
+  return request<void>(`/api/events/${id}`, { method: 'DELETE' });
 }
 
 // --- Propositions d'activité ---
 
 /** Propositions reçues (à valider) et émises (en attente / refusées). */
 export function getProposals() {
-  return request<ProposalsResponse>('/api/tasks/proposals');
+  return request<ProposalsResponse>('/api/events/proposals');
 }
 
-/** Accepte une proposition reçue : elle devient une tâche commune. */
+/** Accepte une proposition reçue : elle devient un événement commun. */
 export function acceptProposal(id: string) {
-  return request<CreateTaskResponse>(`/api/tasks/${id}/proposal/accept`, { method: 'POST' });
+  return request<CreateEventResponse>(`/api/events/${id}/proposal/accept`, { method: 'POST' });
 }
 
 /** Refuse une proposition reçue. */
 export function declineProposal(id: string) {
-  return request<{ task: Task }>(`/api/tasks/${id}/proposal/decline`, { method: 'POST' });
+  return request<{ event: Event }>(`/api/events/${id}/proposal/decline`, { method: 'POST' });
 }
 
 /** Événements du calendrier sur une fenêtre [from, to] (ISO). */
@@ -164,7 +156,7 @@ export function rotateCalendarFeed() {
 
 /** Envoie le texte "dicté" à l'endpoint d'analyse IA (mocké côté backend). */
 export function voiceAnalyse(text: string) {
-  return request<VoiceAnalysis>('/api/tasks/voice-analyse', {
+  return request<VoiceAnalysis>('/api/events/voice-analyse', {
     method: 'POST',
     body: JSON.stringify({ text }),
   });

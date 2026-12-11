@@ -9,11 +9,11 @@ export type ProposalStatus = 'NONE' | 'PENDING' | 'ACCEPTED' | 'DECLINED';
 /** Les 3 espaces de l'application. */
 export type Space = 'mine' | 'ours' | 'partner';
 
-export interface Task {
+/** Événement du calendrier du couple (miroir de l'API /events). Toujours daté. */
+export interface Event {
   id: string;
   title: string;
   description: string | null;
-  status: TaskStatus;
   startDatetime: string | null;
   endDatetime: string | null;
   isAllDay: boolean;
@@ -65,7 +65,6 @@ export type CalendarEvent =
       id: string;
       visibility: 'mine' | 'ours';
       title: string;
-      status: TaskStatus;
       description: string | null;
       start: string;
       end: string | null;
@@ -80,36 +79,36 @@ export type CalendarEvent =
       isAllDay: boolean;
     };
 
-export interface CreateTaskPayload {
+export interface CreateEventPayload {
   title: string;
   description?: string;
   environment_type: EnvironmentType;
   assign_to_partner?: boolean;
-  /** Crée la tâche comme proposition en attente de validation du partenaire. */
+  /** Crée l'événement comme proposition en attente de validation du partenaire. */
   is_proposal?: boolean;
   start_datetime?: string | null;
   end_datetime?: string | null;
   is_all_day?: boolean;
 }
 
-/** Réponse de GET /api/tasks/proposals. */
+/** Réponse de GET /api/events/proposals. */
 export interface ProposalsResponse {
   /** Propositions reçues à accepter/refuser. */
-  received: Task[];
+  received: Event[];
   /** Propositions que j'ai émises (en attente ou refusées). */
-  sent: Task[];
+  sent: Event[];
 }
 
-export interface CreateTaskResponse {
-  task: Task;
+export interface CreateEventResponse {
+  event: Event;
   has_conflict: boolean;
   message?: string;
 }
 
 // --- Accueil (dashboard) ---
 
-/** Tâche du jour renvoyée par GET /api/dashboard, annotée de son espace. */
-export interface DashboardTask extends Task {
+/** Événement du jour renvoyé par GET /api/dashboard, annoté de son espace. */
+export interface DashboardEvent extends Event {
   space: Space;
   isOverdue: boolean;
 }
@@ -118,19 +117,18 @@ export interface DashboardTask extends Task {
 export interface DashboardResponse {
   /** Début du jour courant (ISO, heure serveur). */
   date: string;
-  /** Tâches non terminées datées aujourd'hui ou en retard, par espace. */
-  tasks: DashboardTask[];
+  /** Événements datés aujourd'hui ou en retard, par espace. */
+  events: DashboardEvent[];
   /** Items de charge mentale qui demandent attention aujourd'hui. */
   mentalLoad: MentalLoadItem[];
   /** Propositions reçues en attente de validation. */
   pendingProposals: number;
 }
 
-/** Champs modifiables d'une tâche (tous optionnels). */
-export interface UpdateTaskPayload {
+/** Champs modifiables d'un événement (tous optionnels). */
+export interface UpdateEventPayload {
   title?: string;
   description?: string | null;
-  status?: TaskStatus;
   start_datetime?: string | null;
   end_datetime?: string | null;
   is_all_day?: boolean;

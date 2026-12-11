@@ -1,6 +1,7 @@
 /**
- * Agenda partagé (version simple) : vue mois + liste des événements du jour.
- * Fusionne mes tâches privées, les tâches communes, et les créneaux privés
+ * Agenda partagé : vue mois + liste des événements du jour, avec filtre par
+ * espace (Mon / Notre — l'onglet « Espaces » y a été fondu).
+ * Fusionne mes événements privés, les événements communs, et les créneaux privés
  * du partenaire affichés « Occupé » (opacité garantie côté serveur).
  */
 import React, { useCallback, useMemo, useState } from 'react';
@@ -18,9 +19,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { getCalendar } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
-import { CalendarEvent, Task } from '../../types';
-import EditTaskModal from '../../components/EditTaskModal';
-import CreateTaskModal from '../../components/CreateTaskModal';
+import { CalendarEvent, Event } from '../../types';
+import EditEventModal from '../../components/EditEventModal';
+import CreateEventModal from '../../components/CreateEventModal';
+import VoiceModal from '../../components/VoiceModal';
 import CalendarSyncModal from '../../components/CalendarSyncModal';
 import { COLORS as PALETTE } from '../../lib/theme';
 import { SIDEBAR_WIDTH, useIsWideWeb } from '../../lib/responsive';
@@ -78,10 +80,12 @@ export default function AgendaScreen() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [selected, setSelected] = useState<string>(todayKey());
   const [month, setMonth] = useState<string>(todayKey().slice(0, 7)); // 'YYYY-MM'
+  const [spaceFilter, setSpaceFilter] = useState<'all' | 'mine' | 'ours'>('all');
   const [loading, setLoading] = useState(false);
-  const [editing, setEditing] = useState<Task | null>(null);
+  const [editing, setEditing] = useState<Event | null>(null);
   const [creating, setCreating] = useState<string | null>(null); // jour cible du '+'
   const [syncOpen, setSyncOpen] = useState(false);
+  const [micOpen, setMicOpen] = useState(false);
 
   const loadMonth = useCallback(async (ym: string) => {
     const [year, mon] = ym.split('-').map(Number);
@@ -104,7 +108,7 @@ export default function AgendaScreen() {
     }, [loadMonth, month])
   );
 
-  // Jours en conflit : une tâche commune chevauche un engagement privé du partenaire
+  // Jours en conflit : un événement commun chevauche un engagement privé du partenaire
   const conflictDays = useMemo(() => {
     const ours = events.filter((e) => e.visibility === 'ours');
     const busy = events.filter((e) => e.visibility === 'partner_busy');
@@ -140,26 +144,26 @@ export default function AgendaScreen() {
     () =>
       events
         .filter((e) => dayKey(e.start) === selected)
+        .filter((e) => spaceFilter === 'all' || e.visibility === spaceFilter)
         .sort((a, b) => a.start.localeCompare(b.start)),
-    [events, selected]
+    [events, selected, spaceFilter]
   );
 
   const openEdit = (e: CalendarEvent) => {
     if (e.visibility === 'partner_busy') return; // opaque, non éditable
-    // Tâche assignée au partenaire : consultable mais non modifiable.
+    // Événement assigné au partenaire : consultable mais non modifiable.
     if (e.assignedTo !== null && e.assignedTo !== user?.id) return;
-    const task: Task = {
+    const event: Event = {
       id: e.id,
       title: e.title,
       description: e.description,
-      status: e.status,
       startDatetime: e.start,
       endDatetime: e.end,
       isAllDay: e.isAllDay,
       assignedTo: e.assignedTo,
       assignee: null,
     };
-    setEditing(task);
+    setEditing(event);
   };
 
   const timeLabel = (e: CalendarEvent) => {
@@ -206,12 +210,30 @@ export default function AgendaScreen() {
 
       {loading && <ActivityIndicator color={PALETTE.primary} style={{ marginTop: 8 }} />}
 
+      {/* Filtre par espace (l'ancien onglet « Espaces » est fondu ici) */}
+      <View style={styles.spaceFilter}>
+        {(['all', 'mine', 'ours'] as const).map((f) => (
+          <TouchableOpacity
+            key={f}
+            style={[styles.spaceChip, spaceFilter === f && styles.spaceChipActive]}
+            onPress={() => setSpaceFilter(f)}
+            activeOpacity={0.7}
+          >
+            <Text
+              style={[styles.spaceChipText, spaceFilter === f && styles.spaceChipTextActive]}
+            >
+              {f === 'all' ? 'Tous' : LABELS[f]}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
       <ScrollView style={styles.dayList} contentContainerStyle={styles.dayListContent}>
         {conflictDays.has(selected) && (
           <View style={styles.conflictBanner}>
             <Ionicons name="warning-outline" size={18} color={CONFLICT_COLOR} />
             <Text style={styles.conflictText}>
-              Conflit : une tâche commune chevauche un engagement privé.
+              Conflit : un événement commun chevauche un engagement privé.
             </Text>
           </View>
         )}
@@ -219,7 +241,7 @@ export default function AgendaScreen() {
           <Text style={styles.empty}>Aucun événement ce jour-là.</Text>
         )}
         {dayEvents.map((e) => {
-          // Non éditable si créneau opaque du partenaire, ou tâche assignée au partenaire.
+          // Non éditable si créneau opaque du partenaire, ou événement assigné au partenaire.
           const editable =
             e.visibility !== 'partner_busy' &&
             (e.assignedTo === null || e.assignedTo === user?.id);
@@ -244,22 +266,31 @@ export default function AgendaScreen() {
       </ScrollView>
       </View>
 
-      {/* Bouton flottant : créer un événement sur le jour sélectionné */}
+      {/* Boutons flottants : créer un événement sur le jour sélectionné, ou dicter */}
       <TouchableOpacity style={styles.fab} onPress={() => setCreating(selected)} activeOpacity={0.8}>
         <Ionicons name="add" size={30} color="#fff" />
       </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.fab, styles.fabMic]}
+        onPress={() => setMicOpen(true)}
+        activeOpacity={0.8}
+      >
+        <Ionicons name="mic" size={26} color="#fff" />
+      </TouchableOpacity>
 
-      <EditTaskModal
-        task={editing}
+      <EditEventModal
+        event={editing}
         onClose={() => setEditing(null)}
         onSaved={() => loadMonth(month)}
       />
 
-      <CreateTaskModal
+      <CreateEventModal
         day={creating}
         onClose={() => setCreating(null)}
         onCreated={() => loadMonth(month)}
       />
+
+      <VoiceModal visible={micOpen} onClose={() => setMicOpen(false)} onEventCreated={() => loadMonth(month)} />
 
       <CalendarSyncModal visible={syncOpen} onClose={() => setSyncOpen(false)} />
     </View>
@@ -295,6 +326,23 @@ const styles = StyleSheet.create({
   legendText: { fontSize: 12, color: '#7F8C8D' },
   dayList: { flex: 1 },
   dayListContent: { padding: 16, paddingTop: 4 },
+  spaceFilter: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  spaceChip: {
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: PALETTE.primaryBorder,
+    backgroundColor: '#fff',
+  },
+  spaceChipActive: { backgroundColor: PALETTE.primary, borderColor: PALETTE.primary },
+  spaceChipText: { fontSize: 13, fontWeight: '600', color: PALETTE.primary },
+  spaceChipTextActive: { color: '#fff' },
   empty: { textAlign: 'center', color: '#95A5A6', marginTop: 32 },
   eventRow: {
     flexDirection: 'row',
@@ -334,5 +382,13 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 3 },
     elevation: 5,
+  },
+  fabMic: {
+    right: 92,
+    bottom: 24,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#3498DB',
   },
 });

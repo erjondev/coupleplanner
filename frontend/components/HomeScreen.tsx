@@ -1,16 +1,18 @@
 /**
- * Page d'accueil ("Accueil") : ce qui doit être fait aujourd'hui.
+ * Page d'accueil ("Accueil") : ce qui est prévu aujourd'hui.
  *
- *  - En-tête de bienvenue : « Bonjour {user}, voici ce qu'il faut faire aujourd'hui ! »
- *  - Champ d'ajout rapide d'une tâche / proposition (avec bouton micro pour la
- *    dictée vocale IA et la bascule « proposer au partenaire »).
- *  - « Tâches du jour » : tâches non terminées datées aujourd'hui ou en retard,
- *    toutes espaces confondues (tap = changement de statut).
+ *  - En-tête de bienvenue + bannière d'invitation du partenaire.
+ *  - Champ d'ajout rapide d'un événement / proposition (bouton micro pour la
+ *    dictée vocale IA + bascule « proposer au partenaire »). Sans date saisie,
+ *    l'événement tombe aujourd'hui en journée entière.
+ *  - « Événements du jour » : événements datés aujourd'hui ou en retard,
+ *    tous espaces confondus (tap = édition).
  *  - « Propositions » : propositions reçues (à accepter/refuser) et envoyées.
- *  - « Charge mentale du jour » : items en retard / à venir / stock bas.
+ *  - « Charge mentale du jour » : items en retard / à venir / stock bas
+ *    (seul endroit avec des tâches à statut TODO/DONE).
  *
  * Sur grand écran (web large), les modules s'organisent en 3 colonnes :
- * ajout rapide + propositions | tâches du jour | charge mentale du jour.
+ * ajout rapide + propositions | événements du jour | charge mentale du jour.
  *
  * Données fournies par GET /api/dashboard (une seule requête).
  */
@@ -31,17 +33,17 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   completeMentalLoadItem,
   consumeMentalLoadStock,
-  createTask,
+  createEvent,
   getDashboard,
-  updateTaskStatus,
 } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { notify } from '../lib/notify';
 import { COLORS } from '../lib/theme';
 import { SIDEBAR_WIDTH, useIsWideWeb } from '../lib/responsive';
 import { CATEGORY_META, formatDue, formatStock } from '../lib/mentalLoad';
-import { CreateTaskResponse, DashboardResponse, DashboardTask, MentalLoadItem, Space, TaskStatus } from '../types';
-import { nextStatus } from './TaskCard';
+import { CreateEventResponse, DashboardEvent, DashboardResponse, Event, MentalLoadItem, Space } from '../types';
+import EditEventModal from './EditEventModal';
+import InviteBanner from './InviteBanner';
 import ProposalsSection from './ProposalsSection';
 import VoiceModal from './VoiceModal';
 
@@ -54,24 +56,18 @@ const SPACE_OPTIONS: { value: SpaceChoice; label: string }[] = [
   { value: 'SHARED_PARTNER', label: 'Son Espace' },
 ];
 
-const STATUS_META: Record<TaskStatus, { label: string; color: string }> = {
-  TODO: { label: 'À faire', color: '#95A5A6' },
-  IN_PROGRESS: { label: 'En cours', color: '#F39C12' },
-  DONE: { label: 'Terminé', color: '#27AE60' },
-};
-
 const SPACE_BADGE: Record<Space, { label: string; color: string }> = {
   mine: { label: 'Mon Espace', color: '#3498DB' },
   ours: { label: 'Notre Espace', color: COLORS.primary },
   partner: { label: 'Son Espace', color: '#E67E22' },
 };
 
-/** Libellé horaire d'une tâche du jour. */
-function taskTimeLabel(task: DashboardTask): { label: string; color: string } {
-  if (task.isOverdue) return { label: 'En retard', color: '#C0392B' };
-  if (!task.startDatetime) return { label: "Aujourd'hui", color: '#7F8C8D' };
-  if (task.isAllDay) return { label: "Aujourd'hui · journée", color: '#7F8C8D' };
-  const time = new Date(task.startDatetime).toLocaleTimeString('fr-FR', {
+/** Libellé horaire d'un événement du jour. */
+function eventTimeLabel(event: DashboardEvent): { label: string; color: string } {
+  if (event.isOverdue) return { label: 'En retard', color: '#C0392B' };
+  if (!event.startDatetime) return { label: "Aujourd'hui", color: '#7F8C8D' };
+  if (event.isAllDay) return { label: "Aujourd'hui · journée", color: '#7F8C8D' };
+  const time = new Date(event.startDatetime).toLocaleTimeString('fr-FR', {
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -99,6 +95,7 @@ export default function HomeScreen() {
   const [isProposal, setIsProposal] = useState(false);
   const [adding, setAdding] = useState(false);
   const [micOpen, setMicOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<Event | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -119,16 +116,21 @@ export default function HomeScreen() {
     }, [load])
   );
 
-  /** Ajout rapide : crée la tâche (ou la proposition) puis recharge. */
+  /** Ajout rapide : crée l'événement (ou la proposition) puis recharge.
+   *  Sans date saisie, l'événement tombe aujourd'hui en journée entière. */
   const handleAdd = async () => {
     if (!newTitle.trim() || adding) return;
     setAdding(true);
     try {
-      const result: CreateTaskResponse = await createTask({
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const result: CreateEventResponse = await createEvent({
         title: newTitle.trim(),
         environment_type: isProposal || space !== 'PRIVATE' ? 'SHARED' : 'PRIVATE',
         assign_to_partner: !isProposal && space === 'SHARED_PARTNER',
         is_proposal: isProposal,
+        start_datetime: today.toISOString(),
+        is_all_day: true,
       });
       setNewTitle('');
       setIsProposal(false);
@@ -138,28 +140,12 @@ export default function HomeScreen() {
       } else if (result.has_conflict) {
         notify('Conflit d’agenda', result.message);
       } else {
-        notify('Tâche créée', `« ${result.task.title} » a été ajoutée.`);
+        notify('Événement créé', `« ${result.event.title} » a été ajouté à aujourd'hui.`);
       }
     } catch (e) {
       notify('Échec de la création', e instanceof Error ? e.message : undefined);
     } finally {
       setAdding(false);
-    }
-  };
-
-  /** Tap sur une tâche du jour : cycle de statut (TODO -> IN_PROGRESS -> DONE). */
-  const handleToggleTask = async (task: DashboardTask) => {
-    const status = nextStatus(task.status);
-    // Mise à jour optimiste
-    setData((prev) =>
-      prev
-        ? { ...prev, tasks: prev.tasks.map((t) => (t.id === task.id ? { ...t, status } : t)) }
-        : prev
-    );
-    try {
-      await updateTaskStatus(task.id, status);
-    } catch {
-      load(); // rollback en cas d'échec
     }
   };
 
@@ -195,14 +181,14 @@ export default function HomeScreen() {
 
   const addCard = (
     <>
-      {/* --- Ajout rapide d'une tâche / proposition --- */}
+      {/* --- Ajout rapide d'un événement / proposition --- */}
       <View style={styles.card}>
         <View style={styles.addRow}>
           <TextInput
             style={styles.addInput}
             value={newTitle}
             onChangeText={setNewTitle}
-            placeholder="Nouvelle tâche ou proposition…"
+            placeholder="Nouvel événement ou proposition…"
             placeholderTextColor="#999"
             onSubmitEditing={handleAdd}
             returnKeyType="done"
@@ -266,55 +252,41 @@ export default function HomeScreen() {
     </>
   );
 
-  const tasksBlock = (
+  const eventsBlock = (
     <>
-      {/* --- Tâches du jour --- */}
+      {/* --- Événements du jour --- */}
       <View style={[styles.sectionHeader, styles.sectionHeaderGap]}>
-        <Ionicons name="checkbox-outline" size={18} color={COLORS.primary} />
-        <Text style={styles.sectionTitle}>Tâches du jour</Text>
-        {data && data.tasks.length > 0 && (
-          <Text style={styles.sectionCount}>{data.tasks.length}</Text>
+        <Ionicons name="calendar-outline" size={18} color={COLORS.primary} />
+        <Text style={styles.sectionTitle}>Événements du jour</Text>
+        {data && data.events.length > 0 && (
+          <Text style={styles.sectionCount}>{data.events.length}</Text>
         )}
       </View>
 
-      {data && data.tasks.length === 0 ? (
+      {data && data.events.length === 0 ? (
         <Text style={styles.empty}>Rien de prévu aujourd'hui, profitez-en !</Text>
       ) : (
-        data?.tasks.map((task) => {
-          const meta = STATUS_META[task.status];
-          const time = taskTimeLabel(task);
-          const badge = task.space === 'partner' ? partnerSpaceBadge : SPACE_BADGE[task.space];
+        data?.events.map((event) => {
+          const time = eventTimeLabel(event);
+          const badge = event.space === 'partner' ? partnerSpaceBadge : SPACE_BADGE[event.space];
           return (
             <TouchableOpacity
-              key={task.id}
+              key={event.id}
               style={styles.taskRow}
-              onPress={() => handleToggleTask(task)}
+              onPress={() => setEditingEvent(event)}
               activeOpacity={0.7}
             >
-              <Ionicons
-                name={
-                  task.status === 'DONE'
-                    ? 'checkmark-circle'
-                    : task.status === 'IN_PROGRESS'
-                      ? 'time'
-                      : 'ellipse-outline'
-                }
-                size={22}
-                color={meta.color}
-              />
+              <Ionicons name="calendar" size={22} color={COLORS.primary} />
               <View style={styles.taskBody}>
-                <Text
-                  style={[styles.taskTitle, task.status === 'DONE' && styles.done]}
-                  numberOfLines={2}
-                >
-                  {task.title}
+                <Text style={styles.taskTitle} numberOfLines={2}>
+                  {event.title}
                 </Text>
                 <View style={styles.metaRow}>
                   <Text style={[styles.badge, { color: badge.color }]}>{badge.label}</Text>
                   <Text style={[styles.meta, { color: time.color, fontWeight: '600' }]}>
                     {time.label}
                   </Text>
-                  {task.assignee && <Text style={styles.meta}>👤 {task.assignee.name}</Text>}
+                  {event.assignee && <Text style={styles.meta}>👤 {event.assignee.name}</Text>}
                 </View>
               </View>
             </TouchableOpacity>
@@ -418,6 +390,8 @@ export default function HomeScreen() {
             Voici ce qu'il faut faire aujourd'hui, {todayLabel}.
           </Text>
 
+          <InviteBanner />
+
           {error && <Text style={styles.error}>{error}</Text>}
 
           {wideWeb ? (
@@ -426,21 +400,27 @@ export default function HomeScreen() {
                 {addCard}
                 {proposalsBlock}
               </View>
-              <View style={styles.column}>{tasksBlock}</View>
+              <View style={styles.column}>{eventsBlock}</View>
               <View style={styles.column}>{mentalLoadBlock}</View>
             </View>
           ) : (
             <>
               {addCard}
               {proposalsBlock}
-              {tasksBlock}
+              {eventsBlock}
               {mentalLoadBlock}
             </>
           )}
         </View>
       </ScrollView>
 
-      <VoiceModal visible={micOpen} onClose={() => setMicOpen(false)} onTaskCreated={load} />
+      <VoiceModal visible={micOpen} onClose={() => setMicOpen(false)} onEventCreated={load} />
+
+      <EditEventModal
+        event={editingEvent}
+        onClose={() => setEditingEvent(null)}
+        onSaved={load}
+      />
     </View>
   );
 }

@@ -7,7 +7,7 @@ import express from 'express';
 import 'express-async-errors';
 import cors from 'cors';
 import authRoutes from './routes/auth.routes';
-import tasksRoutes from './routes/tasks.routes';
+import eventsRoutes from './routes/events.routes';
 import calendarRoutes from './routes/calendar.routes';
 import notificationsRoutes from './routes/notifications.routes';
 import mentalLoadRoutes from './routes/mentalLoad.routes';
@@ -33,7 +33,7 @@ app.get('/api/health', health);
 // un seul des deux matchera réellement pour une requête donnée.
 const apiRouter = express.Router();
 apiRouter.use('/auth', authRoutes);
-apiRouter.use('/tasks', tasksRoutes);
+apiRouter.use('/events', eventsRoutes);
 apiRouter.use('/calendar', calendarRoutes);
 apiRouter.use('/notification-tokens', notificationsRoutes);
 apiRouter.use('/mental-load', mentalLoadRoutes);

@@ -42,7 +42,7 @@ export default function LoginScreen() {
     >
       <View style={styles.card}>
         <Text style={styles.logo}>💑 CouplePlanner</Text>
-        <Text style={styles.subtitle}>Vos tâches, à deux.</Text>
+        <Text style={styles.subtitle}>Votre agenda, à deux.</Text>
 
         <TextInput
           style={styles.input}

@@ -2,7 +2,7 @@
 // Concept "3 espaces" :
 //   - Mon Espace   -> Environment PRIVATE lié à un user
 //   - Notre Espace -> Environment SHARED du couple (user_id = null)
-//   - Son Espace   -> vue filtrée des tâches SHARED assignées au partenaire
+//   - Son Espace   -> vue filtrée des événements SHARED assignés au partenaire
 //
 // PRODUCTION : MySQL (Hostinger, hébergement mutualisé hPanel — pas de PostgreSQL).
 // Spécificités MySQL prises en compte ici :
@@ -119,8 +119,8 @@ model User {
 
   couple             Couple?             @relation(fields: [coupleId], references: [id])
   environments       Environment[]
-  createdTasks       Task[]              @relation("TaskCreatedBy")
-  assignedTasks      Task[]              @relation("TaskAssignedTo")
+  createdEvents      CalendarEvent[]     @relation("EventCreatedBy")
+  assignedEvents     CalendarEvent[]     @relation("EventAssignedTo")
   notificationTokens NotificationToken[]
   // Items de charge mentale dont cet utilisateur est le « porteur ».
   ownedMentalLoadItems MentalLoadItem[] @relation("MentalLoadOwner")
@@ -137,30 +137,33 @@ model Environment {
 
   couple Couple @relation(fields: [coupleId], references: [id], onDelete: Cascade)
   user   User?  @relation(fields: [userId], references: [id])
-  tasks  Task[]
+  events CalendarEvent[]
 
   @@map("environments")
 }
 
-model Task {
+// Un événement du calendrier du couple (ex : rendez-vous médical, dîner dehors).
+// Tout événement est daté (startDatetime obligatoire côté API ; journée entière
+// possible). Les "tâches" à statut (TODO/DONE, récurrence, stock) vivent
+// désormais uniquement dans MentalLoadItem.
+model CalendarEvent {
   id            String     @id @default(uuid()) @db.Char(36)
   environmentId String     @map("environment_id") @db.Char(36)
   title         String     @db.Text
   description   String?    @db.Text
-  status        TaskStatus @default(TODO)
   startDatetime DateTime?  @map("start_datetime")
   endDatetime   DateTime?  @map("end_datetime")
   isAllDay      Boolean    @default(false) @map("is_all_day")
   createdBy     String     @map("created_by") @db.Char(36)
   assignedTo    String?    @map("assigned_to") @db.Char(36)
   // Proposition d'activité au partenaire (cf. enum ProposalStatus). Par défaut
-  // NONE : les tâches ordinaires ne sont pas des propositions.
+  // NONE : les événements ordinaires ne sont pas des propositions.
   proposalStatus ProposalStatus @default(NONE) @map("proposal_status")
   createdAt     DateTime   @default(now()) @map("created_at")
 
   environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
-  creator     User        @relation("TaskCreatedBy", fields: [createdBy], references: [id])
-  assignee    User?       @relation("TaskAssignedTo", fields: [assignedTo], references: [id])
+  creator     User        @relation("EventCreatedBy", fields: [createdBy], references: [id])
+  assignee    User?       @relation("EventAssignedTo", fields: [assignedTo], references: [id])
 
   @@index([environmentId, startDatetime])
   @@map("tasks")

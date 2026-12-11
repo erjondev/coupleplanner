@@ -7,10 +7,9 @@ import { useIsWideWeb } from '../../lib/responsive';
 import AppTabBar from '../../components/AppTabBar';
 
 /**
- * Navigation principale : accueil, l'onglet « Espaces » (qui regroupe les
- * 3 espaces du couple via des sous-onglets Mon/Notre/Son), agenda et
- * charge mentale — 4 onglets, tenables sur mobile. Les propositions sont
- * directement intégrées à la page d'accueil.
+ * Navigation principale : accueil, agenda (qui regroupe les 3 espaces du couple
+ * via un filtre Mon/Notre/Son) et charge mentale — 3 onglets, tenables sur mobile.
+ * Les propositions sont directement intégrées à la page d'accueil.
  *  - Mobile / web étroit : onglets en bas + en-tête avec déconnexion.
  *  - Web large           : barre latérale (sidebar), en-tête masqué.
  */
@@ -49,13 +48,6 @@ export default function TabsLayout() {
         options={{
           title: 'Accueil',
           tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="espaces"
-        options={{
-          title: 'Espaces',
-          tabBarIcon: ({ color, size }) => <Ionicons name="albums" size={size} color={color} />,
         }}
       />
       <Tabs.Screen

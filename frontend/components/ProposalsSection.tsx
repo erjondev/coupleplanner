@@ -19,24 +19,24 @@ import {
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { acceptProposal, declineProposal, deleteTask, getProposals } from '../lib/api';
+import { acceptProposal, declineProposal, deleteEvent, getProposals } from '../lib/api';
 import { confirmAction, notify } from '../lib/notify';
 import { COLORS } from '../lib/theme';
-import { Task } from '../types';
+import { Event } from '../types';
 
 /** Libellé de créneau, ou null si l'activité n'a pas de date. */
-function formatWhen(task: Task): string | null {
-  if (!task.startDatetime) return null;
-  const start = new Date(task.startDatetime);
+function formatWhen(event: Event): string | null {
+  if (!event.startDatetime) return null;
+  const start = new Date(event.startDatetime);
   const day = start.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
-  if (task.isAllDay) return `${day} · journée`;
+  if (event.isAllDay) return `${day} · journée`;
   const time = start.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   return `${day} · ${time}`;
 }
 
 export default function ProposalsSection() {
-  const [received, setReceived] = useState<Task[]>([]);
-  const [sent, setSent] = useState<Task[]>([]);
+  const [received, setReceived] = useState<Event[]>([]);
+  const [sent, setSent] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,15 +60,15 @@ export default function ProposalsSection() {
     }, [load])
   );
 
-  const handleAccept = async (task: Task) => {
-    setBusyId(task.id);
+  const handleAccept = async (event: Event) => {
+    setBusyId(event.id);
     try {
-      const result = await acceptProposal(task.id);
+      const result = await acceptProposal(event.id);
       await load();
       if (result.has_conflict) {
         notify('⚠️ Conflit d’agenda', result.message);
       } else {
-        notify('✅ Proposition acceptée', `« ${task.title} » a rejoint votre agenda.`);
+        notify('✅ Proposition acceptée', `« ${event.title} » a rejoint votre agenda.`);
       }
     } catch (e) {
       notify('Erreur', e instanceof Error ? e.message : "Échec de l'acceptation");
@@ -77,16 +77,16 @@ export default function ProposalsSection() {
     }
   };
 
-  const handleDecline = async (task: Task) => {
+  const handleDecline = async (event: Event) => {
     const ok = await confirmAction(
       'Refuser la proposition',
-      `« ${task.title} » sera refusée.`,
+      `« ${event.title} » sera refusée.`,
       'Refuser'
     );
     if (!ok) return;
-    setBusyId(task.id);
+    setBusyId(event.id);
     try {
-      await declineProposal(task.id);
+      await declineProposal(event.id);
       await load();
     } catch (e) {
       notify('Erreur', e instanceof Error ? e.message : 'Échec du refus');
@@ -95,10 +95,10 @@ export default function ProposalsSection() {
     }
   };
 
-  const handleDismiss = async (task: Task) => {
-    setBusyId(task.id);
+  const handleDismiss = async (event: Event) => {
+    setBusyId(event.id);
     try {
-      await deleteTask(task.id);
+      await deleteEvent(event.id);
       await load();
     } catch (e) {
       notify('Erreur', e instanceof Error ? e.message : 'Échec de la suppression');
@@ -119,13 +119,13 @@ export default function ProposalsSection() {
           {received.length === 0 ? (
             <Text style={styles.empty}>Aucune proposition à valider.</Text>
           ) : (
-            received.map((task) => {
-              const when = formatWhen(task);
+            received.map((event) => {
+              const when = formatWhen(event);
               return (
-                <View key={task.id} style={styles.card}>
-                  <Text style={styles.cardTitle}>{task.title}</Text>
+                <View key={event.id} style={styles.card}>
+                  <Text style={styles.cardTitle}>{event.title}</Text>
                   <View style={styles.metaRow}>
-                    {task.creator && <Text style={styles.meta}>💌 Proposé par {task.creator.name}</Text>}
+                    {event.creator && <Text style={styles.meta}>💌 Proposé par {event.creator.name}</Text>}
                     {when && <Text style={styles.meta}>📅 {when}</Text>}
                   </View>
                   <View style={styles.actions}>
@@ -135,8 +135,8 @@ export default function ProposalsSection() {
                         styles.declineBtn,
                         hovered && styles.declineBtnHover,
                       ]}
-                      onPress={() => handleDecline(task)}
-                      disabled={busyId === task.id}
+                      onPress={() => handleDecline(event)}
+                      disabled={busyId === event.id}
                     >
                       <Ionicons name="close" size={18} color="#C0392B" />
                       <Text style={[styles.btnText, { color: '#C0392B' }]}>Refuser</Text>
@@ -147,10 +147,10 @@ export default function ProposalsSection() {
                         styles.acceptBtn,
                         hovered && styles.acceptBtnHover,
                       ]}
-                      onPress={() => handleAccept(task)}
-                      disabled={busyId === task.id}
+                      onPress={() => handleAccept(event)}
+                      disabled={busyId === event.id}
                     >
-                      {busyId === task.id ? (
+                      {busyId === event.id ? (
                         <ActivityIndicator color="#fff" size="small" />
                       ) : (
                         <>
@@ -170,12 +170,12 @@ export default function ProposalsSection() {
           {sent.length === 0 ? (
             <Text style={styles.empty}>Aucune proposition en cours.</Text>
           ) : (
-            sent.map((task) => {
-              const when = formatWhen(task);
-              const declined = task.proposalStatus === 'DECLINED';
+            sent.map((event) => {
+              const when = formatWhen(event);
+              const declined = event.proposalStatus === 'DECLINED';
               return (
-                <View key={task.id} style={styles.card}>
-                  <Text style={styles.cardTitle}>{task.title}</Text>
+                <View key={event.id} style={styles.card}>
+                  <Text style={styles.cardTitle}>{event.title}</Text>
                   <View style={styles.metaRow}>
                     {when && <Text style={styles.meta}>📅 {when}</Text>}
                   </View>
@@ -192,8 +192,8 @@ export default function ProposalsSection() {
                           styles.declineBtn,
                           hovered && styles.declineBtnHover,
                         ]}
-                        onPress={() => handleDismiss(task)}
-                        disabled={busyId === task.id}
+                        onPress={() => handleDismiss(event)}
+                        disabled={busyId === event.id}
                       >
                         <Ionicons name="trash-outline" size={16} color="#C0392B" />
                         <Text style={[styles.btnText, { color: '#C0392B' }]}>Retirer</Text>

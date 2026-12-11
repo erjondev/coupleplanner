@@ -1,27 +1,27 @@
 import { Router } from 'express';
 import {
   acceptProposal,
-  createTask,
+  createEvent,
   declineProposal,
-  deleteTask,
+  deleteEvent,
+  listEvents,
   listProposals,
-  listTasks,
-  updateTask,
+  updateEvent,
   voiceAnalyse,
-} from '../controllers/tasks.controller';
+} from '../controllers/events.controller';
 import { requireAuth } from '../middleware/auth';
 
 const router = Router();
 
 router.use(requireAuth);
 
-router.get('/', listTasks);
+router.get('/', listEvents);
 router.get('/proposals', listProposals);
-router.post('/', createTask);
+router.post('/', createEvent);
 router.post('/voice-analyse', voiceAnalyse);
 router.post('/:id/proposal/accept', acceptProposal);
 router.post('/:id/proposal/decline', declineProposal);
-router.patch('/:id', updateTask);
-router.delete('/:id', deleteTask);
+router.patch('/:id', updateEvent);
+router.delete('/:id', deleteEvent);
 
 export default router;

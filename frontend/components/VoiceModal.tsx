@@ -1,5 +1,5 @@
 /**
- * Fonctionnalité phare : ajout de tâche par la voix.
+ * Fonctionnalité phare : ajout d’événement par la voix.
  *
  * Étape 1 ("input")  : simulation de l'entrée vocale via un champ texte
  *                      (à remplacer plus tard par expo-speech-recognition).
@@ -20,12 +20,12 @@ import {
 } from 'react-native';
 import DateTimePicker from './PlatformDateTimePicker';
 import { Ionicons } from '@expo/vector-icons';
-import { createTask, voiceAnalyse } from '../lib/api';
+import { createEvent, voiceAnalyse } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { notify } from '../lib/notify';
 import { COLORS } from '../lib/theme';
 import { useSpeechRecognition } from '../lib/useSpeechRecognition';
-import { CreateTaskResponse } from '../types';
+import { CreateEventResponse } from '../types';
 
 /** Choix d'espace dans le formulaire de validation. */
 type SpaceChoice = 'PRIVATE' | 'SHARED' | 'SHARED_PARTNER';
@@ -40,10 +40,10 @@ interface Props {
   visible: boolean;
   onClose: () => void;
   /** Appelé après création réussie pour rafraîchir la liste. */
-  onTaskCreated: () => void;
+  onEventCreated: () => void;
 }
 
-export default function VoiceModal({ visible, onClose, onTaskCreated }: Props) {
+export default function VoiceModal({ visible, onClose, onEventCreated }: Props) {
   const { partner } = useAuth();
   const [step, setStep] = useState<'input' | 'review'>('input');
   const [loading, setLoading] = useState(false);
@@ -130,7 +130,7 @@ export default function VoiceModal({ visible, onClose, onTaskCreated }: Props) {
     }
   };
 
-  /** Confirmation : enregistre la tâche puis affiche l'alerte de conflit éventuelle. */
+  /** Confirmation : enregistre l’événement puis affiche l'alerte de conflit éventuelle. */
   const handleConfirm = async () => {
     if (!title.trim()) {
       setError('Le titre est requis');
@@ -139,7 +139,7 @@ export default function VoiceModal({ visible, onClose, onTaskCreated }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const result: CreateTaskResponse = await createTask({
+      const result: CreateEventResponse = await createEvent({
         title: title.trim(),
         environment_type: isProposal || space !== 'PRIVATE' ? 'SHARED' : 'PRIVATE',
         assign_to_partner: !isProposal && space === 'SHARED_PARTNER',
@@ -149,16 +149,16 @@ export default function VoiceModal({ visible, onClose, onTaskCreated }: Props) {
       });
 
       handleClose();
-      onTaskCreated();
+      onEventCreated();
 
       // Gestion de l'alerte de conflit d'agenda (message générique, sans
-      // divulguer le contenu de la tâche privée du partenaire)
+      // divulguer le contenu de l’événement privé du partenaire)
       if (isProposal) {
         notify('📨 Proposition envoyée', result.message);
       } else if (result.has_conflict) {
         notify('⚠️ Conflit d’agenda', result.message);
       } else {
-        notify('✅ Tâche créée', `« ${result.task.title} » a été ajoutée.`);
+        notify('✅ Événement créé', `« ${result.event.title} » a été ajoutée.`);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Échec de la création');

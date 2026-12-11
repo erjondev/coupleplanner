@@ -1,25 +1,24 @@
 import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
-import { isTaskStatus } from '../lib/enums';
 import { hasPartnerPrivateConflict } from '../services/conflict.service';
 import { analyseVoiceTextAI } from '../services/voiceAnalyseAI.service';
 
 const CONFLICT_MESSAGE = 'Le partenaire a déjà un engagement privé sur ce créneau';
-const READONLY_MESSAGE = 'Cette tâche est assignée à votre partenaire : lecture seule';
+const READONLY_MESSAGE = 'Cet événement est assigné à votre partenaire : lecture seule';
 
-// Statuts de proposition qui masquent la tâche des espaces/agenda : tant qu'elle
-// n'est pas acceptée (PENDING) ou qu'elle a été refusée (DECLINED), elle ne vit
-// que dans l'onglet « Propositions ». Typé en littéraux (et non Prisma.Enum…)
-// pour rester compatible enum Postgres (prod) et String (dev SQLite).
+// Statuts de proposition qui masquent l'événement des espaces/agenda : tant qu'il
+// n'est pas accepté (PENDING) ou qu'il a été refusé (DECLINED), il ne vit
+// que dans « Propositions ». Typé en littéraux (et non Prisma.Enum…)
+// pour rester compatible enum MySQL (prod) et String (dev SQLite).
 const HIDDEN_PROPOSAL_STATUSES = {
   in: ['PENDING', 'DECLINED'] as ('PENDING' | 'DECLINED')[],
 };
 
 /**
- * Une tâche n'est modifiable/supprimable que si elle m'est assignée ou n'est
- * assignée à personne (tâche commune). Une tâche assignée au partenaire est en
- * lecture seule.
+ * Un événement n'est modifiable/supprimable que s'il m'est assigné ou n'est
+ * assigné à personne (événement commun). Un événement assigné au partenaire est
+ * en lecture seule.
  */
 function isReadOnlyFor(userId: string, assignedTo: string | null): boolean {
   return assignedTo !== null && assignedTo !== userId;
@@ -35,16 +34,16 @@ async function getPartnerId(userId: string, coupleId: string): Promise<string | 
 }
 
 /**
- * GET /api/tasks?space=mine|ours|partner
- *  - mine    : tâches de MON environnement privé ("Mon Espace")
- *  - ours    : tâches de l'environnement commun ("Notre Espace")
- *  - partner : tâches communes assignées au partenaire ("Son Espace")
+ * GET /api/events?space=mine|ours|partner
+ *  - mine    : événements de MON environnement privé ("Mon Espace")
+ *  - ours    : événements de l'environnement commun ("Notre Espace")
+ *  - partner : événements communs assignés au partenaire ("Son Espace")
  */
-export async function listTasks(req: Request, res: Response) {
+export async function listEvents(req: Request, res: Response) {
   const { userId, coupleId } = req.auth!;
   const space = (req.query.space as string) ?? 'ours';
 
-  let where: Prisma.TaskWhereInput;
+  let where: Prisma.CalendarEventWhereInput;
   switch (space) {
     case 'mine':
       where = { environment: { coupleId, type: 'PRIVATE', userId } };
@@ -61,31 +60,35 @@ export async function listTasks(req: Request, res: Response) {
   }
 
   // Les propositions en attente/refusées ne figurent dans aucun espace : elles
-  // sont réservées à l'onglet « Propositions » jusqu'à validation.
+  // sont réservées à « Propositions » jusqu'à validation.
   where.NOT = { proposalStatus: HIDDEN_PROPOSAL_STATUSES };
 
-  const tasks = await prisma.task.findMany({
+  const events = await prisma.calendarEvent.findMany({
     where,
     orderBy: [{ startDatetime: 'asc' }, { createdAt: 'desc' }],
     include: { assignee: { select: { id: true, name: true } } },
   });
 
-  return res.json({ tasks });
+  return res.json({ events });
 }
 
 /**
- * POST /api/tasks
+ * POST /api/events
  * Body : {
  *   title, description?, environment_type: 'PRIVATE'|'SHARED',
  *   assign_to_partner?: boolean, start_datetime?, end_datetime?, is_all_day?
  * }
  *
- * Logique de conflit : si la tâche est SHARED avec un créneau horaire,
- * on vérifie les tâches PRIVÉES du partenaire sur le même créneau.
- * La tâche est créée dans tous les cas, mais la réponse contient
+ * Tout événement est daté : si `start_datetime` est absent, on prend aujourd'hui
+ * en journée entière. Si un début est fourni sans fin, la fin est dérivée
+ * (journée entière 00:00->23:59, sinon durée par défaut 1h).
+ *
+ * Logique de conflit : si l'événement est SHARED avec un créneau horaire,
+ * on vérifie les événements PRIVÉS du partenaire sur le même créneau.
+ * L'événement est créé dans tous les cas, mais la réponse contient
  * `has_conflict: true` + un message générique (pas de fuite du titre privé).
  */
-export async function createTask(req: Request, res: Response) {
+export async function createEvent(req: Request, res: Response) {
   const { userId, coupleId } = req.auth!;
   const {
     title,
@@ -129,12 +132,17 @@ export async function createTask(req: Request, res: Response) {
     return res.status(404).json({ error: 'Environnement introuvable pour ce couple' });
   }
 
-  // Normalisation du créneau : une tâche "journée entière" occupe 00:00 -> 23:59
-  let start = startRaw ? new Date(startRaw) : null;
+  // Normalisation du créneau : sans date fournie, l'événement tombe aujourd'hui
+  // en journée entière.
+  const allDay = startRaw ? Boolean(isAllDay) : true;
+  let start = startRaw ? new Date(startRaw) : new Date();
   let end = endRaw ? new Date(endRaw) : null;
+  if (!startRaw) {
+    start.setHours(0, 0, 0, 0);
+  }
   if (start && !end) {
     end = new Date(start);
-    if (isAllDay) {
+    if (allDay) {
       start.setHours(0, 0, 0, 0);
       end.setHours(23, 59, 59, 999);
     } else {
@@ -149,17 +157,17 @@ export async function createTask(req: Request, res: Response) {
   }
 
   // Une proposition reste commune (assignedTo = null) : une fois acceptée, elle
-  // devient une tâche de « Notre Espace ».
+  // devient un événement de « Notre Espace ».
   const partnerId = !isProposal && assignToPartner ? await getPartnerId(userId, coupleId) : null;
 
-  const task = await prisma.task.create({
+  const event = await prisma.calendarEvent.create({
     data: {
       environmentId: environment.id,
       title: title.trim(),
       description: description ?? null,
       startDatetime: start,
       endDatetime: end,
-      isAllDay: Boolean(isAllDay),
+      isAllDay: allDay,
       createdBy: userId,
       assignedTo: effectiveType === 'PRIVATE' ? userId : partnerId,
       proposalStatus: isProposal ? 'PENDING' : 'NONE',
@@ -168,7 +176,7 @@ export async function createTask(req: Request, res: Response) {
   });
 
   return res.status(201).json({
-    task,
+    event,
     has_conflict: hasConflict,
     ...(isProposal && { message: 'Proposition envoyée à votre partenaire' }),
     ...(!isProposal && hasConflict && { message: CONFLICT_MESSAGE }),
@@ -176,18 +184,17 @@ export async function createTask(req: Request, res: Response) {
 }
 
 /**
- * PATCH /api/tasks/:id — mise à jour partielle d'une tâche.
- * Champs acceptés (tous optionnels) : status, title, description,
+ * PATCH /api/events/:id — mise à jour partielle d'un événement.
+ * Champs acceptés (tous optionnels) : title, description,
  * start_datetime, end_datetime, is_all_day.
  *
- * Si le créneau d'une tâche SHARED change, on relance la détection de conflit
+ * Si le créneau d'un événement SHARED change, on relance la détection de conflit
  * (même règle qu'à la création) et on renvoie `has_conflict`.
  */
-export async function updateTask(req: Request, res: Response) {
+export async function updateEvent(req: Request, res: Response) {
   const { userId, coupleId } = req.auth!;
   const { id } = req.params;
   const {
-    status,
     title,
     description,
     start_datetime: startRaw,
@@ -195,24 +202,18 @@ export async function updateTask(req: Request, res: Response) {
     is_all_day: isAllDay,
   } = req.body;
 
-  // Sécurité : la tâche doit appartenir au couple de l'utilisateur
-  const existing = await prisma.task.findFirst({
+  // Sécurité : l'événement doit appartenir au couple de l'utilisateur
+  const existing = await prisma.calendarEvent.findFirst({
     where: { id, environment: { coupleId } },
     include: { environment: { select: { type: true } } },
   });
-  if (!existing) return res.status(404).json({ error: 'Tâche introuvable' });
+  if (!existing) return res.status(404).json({ error: 'Événement introuvable' });
   if (isReadOnlyFor(userId, existing.assignedTo)) {
     return res.status(403).json({ error: READONLY_MESSAGE });
   }
 
-  const data: Prisma.TaskUncheckedUpdateInput = {};
+  const data: Prisma.CalendarEventUncheckedUpdateInput = {};
 
-  if (status !== undefined) {
-    if (!isTaskStatus(status)) {
-      return res.status(400).json({ error: 'Statut invalide (TODO, IN_PROGRESS, DONE)' });
-    }
-    data.status = status;
-  }
   if (title !== undefined) {
     if (typeof title !== 'string' || title.trim().length === 0) {
       return res.status(400).json({ error: 'Le titre ne peut pas être vide' });
@@ -251,7 +252,7 @@ export async function updateTask(req: Request, res: Response) {
     return res.status(400).json({ error: 'Aucun champ à mettre à jour' });
   }
 
-  // Détection de conflit si le créneau d'une tâche SHARED a changé
+  // Détection de conflit si le créneau d'un événement SHARED a changé
   const timesTouched =
     newStart !== undefined || newEnd !== undefined || newAllDay !== undefined;
   let hasConflict = false;
@@ -259,40 +260,40 @@ export async function updateTask(req: Request, res: Response) {
     hasConflict = await hasPartnerPrivateConflict(userId, coupleId, effStart, effEnd);
   }
 
-  const task = await prisma.task.update({
+  const event = await prisma.calendarEvent.update({
     where: { id },
     data,
     include: { assignee: { select: { id: true, name: true } } },
   });
 
   return res.json({
-    task,
+    event,
     has_conflict: hasConflict,
     ...(hasConflict && { message: CONFLICT_MESSAGE }),
   });
 }
 
-/** DELETE /api/tasks/:id — supprime une tâche du couple. */
-export async function deleteTask(req: Request, res: Response) {
+/** DELETE /api/events/:id — supprime un événement du couple. */
+export async function deleteEvent(req: Request, res: Response) {
   const { userId, coupleId } = req.auth!;
   const { id } = req.params;
 
-  // Sécurité : la tâche doit appartenir au couple de l'utilisateur
-  const existing = await prisma.task.findFirst({
+  // Sécurité : l'événement doit appartenir au couple de l'utilisateur
+  const existing = await prisma.calendarEvent.findFirst({
     where: { id, environment: { coupleId } },
     select: { id: true, assignedTo: true },
   });
-  if (!existing) return res.status(404).json({ error: 'Tâche introuvable' });
+  if (!existing) return res.status(404).json({ error: 'Événement introuvable' });
   if (isReadOnlyFor(userId, existing.assignedTo)) {
     return res.status(403).json({ error: READONLY_MESSAGE });
   }
 
-  await prisma.task.delete({ where: { id } });
+  await prisma.calendarEvent.delete({ where: { id } });
   return res.status(204).send();
 }
 
 /**
- * GET /api/tasks/proposals
+ * GET /api/events/proposals
  * Renvoie les propositions d'activité du couple, séparées en deux listes :
  *  - received : propositions PENDING dont je ne suis PAS l'émetteur
  *               (à accepter/refuser).
@@ -303,7 +304,7 @@ export async function listProposals(req: Request, res: Response) {
   const { userId, coupleId } = req.auth!;
 
   const [received, sent] = await Promise.all([
-    prisma.task.findMany({
+    prisma.calendarEvent.findMany({
       where: {
         environment: { coupleId },
         proposalStatus: 'PENDING',
@@ -312,7 +313,7 @@ export async function listProposals(req: Request, res: Response) {
       orderBy: [{ startDatetime: 'asc' }, { createdAt: 'desc' }],
       include: { creator: { select: { id: true, name: true } } },
     }),
-    prisma.task.findMany({
+    prisma.calendarEvent.findMany({
       where: {
         environment: { coupleId },
         createdBy: userId,
@@ -331,7 +332,7 @@ export async function listProposals(req: Request, res: Response) {
  * et NE PAS avoir été émise par lui-même (on ne valide pas sa propre proposition).
  */
 async function findPendingProposalForRecipient(id: string, userId: string, coupleId: string) {
-  return prisma.task.findFirst({
+  return prisma.calendarEvent.findFirst({
     where: {
       id,
       environment: { coupleId },
@@ -342,9 +343,9 @@ async function findPendingProposalForRecipient(id: string, userId: string, coupl
 }
 
 /**
- * POST /api/tasks/:id/proposal/accept
- * Le partenaire destinataire valide la proposition : elle devient une tâche
- * commune ordinaire (ACCEPTED) et réapparaît dans l'agenda / « Notre Espace ».
+ * POST /api/events/:id/proposal/accept
+ * Le partenaire destinataire valide la proposition : elle devient un événement
+ * commun ordinaire (ACCEPTED) et réapparaît dans l'agenda / « Notre Espace ».
  * On relance la détection de conflit à l'acceptation.
  */
 export async function acceptProposal(req: Request, res: Response) {
@@ -366,24 +367,24 @@ export async function acceptProposal(req: Request, res: Response) {
     );
   }
 
-  const task = await prisma.task.update({
+  const event = await prisma.calendarEvent.update({
     where: { id },
     data: { proposalStatus: 'ACCEPTED' },
     include: { assignee: { select: { id: true, name: true } } },
   });
 
   return res.json({
-    task,
+    event,
     has_conflict: hasConflict,
     ...(hasConflict && { message: CONFLICT_MESSAGE }),
   });
 }
 
 /**
- * POST /api/tasks/:id/proposal/decline
+ * POST /api/events/:id/proposal/decline
  * Le partenaire destinataire refuse : la proposition passe en DECLINED. Elle
  * disparaît de sa vue mais reste visible de l'émetteur (feedback), qui pourra
- * la supprimer via DELETE /api/tasks/:id.
+ * la supprimer via DELETE /api/events/:id.
  */
 export async function declineProposal(req: Request, res: Response) {
   const { userId, coupleId } = req.auth!;
@@ -394,16 +395,16 @@ export async function declineProposal(req: Request, res: Response) {
     return res.status(404).json({ error: 'Proposition introuvable ou déjà traitée' });
   }
 
-  const task = await prisma.task.update({
+  const event = await prisma.calendarEvent.update({
     where: { id },
     data: { proposalStatus: 'DECLINED' },
   });
 
-  return res.json({ task });
+  return res.json({ event });
 }
 
 /**
- * POST /api/tasks/voice-analyse
+ * POST /api/events/voice-analyse
  * Body : { text: string } (résultat brut d'un Speech-to-Text)
  * Renvoie un JSON structuré simulant l'analyse d'un LLM.
  */
