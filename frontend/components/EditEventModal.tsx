@@ -34,11 +34,15 @@ export default function EditEventModal({ event, onClose, onSaved }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
 
-  // Date + journée entière + heure (un événement est toujours daté)
+  // Date + journée entière + heure/fin (un événement est toujours daté)
   const [date, setDate] = useState(new Date());
+  const [endDate, setEndDate] = useState(new Date());
   const [isAllDay, setIsAllDay] = useState(true);
+  const [endTime, setEndTime] = useState({ h: 10, m: 0 });
   const [showDate, setShowDate] = useState(false);
+  const [showEndDate, setShowEndDate] = useState(false);
   const [showTime, setShowTime] = useState(false);
+  const [showEndTime, setShowEndTime] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,13 +54,25 @@ export default function EditEventModal({ event, onClose, onSaved }: Props) {
     setDescription(event.description ?? '');
     setError(null);
     setShowDate(false);
+    setShowEndDate(false);
     setShowTime(false);
+    setShowEndTime(false);
     if (event.startDatetime) {
-      setDate(new Date(event.startDatetime));
+      const start = new Date(event.startDatetime);
+      setDate(start);
       setIsAllDay(event.isAllDay);
+      const end = event.endDatetime ? new Date(event.endDatetime) : null;
+      if (event.isAllDay) {
+        setEndDate(end ?? start);
+      } else {
+        const e = end ?? new Date(start.getTime() + 3600000);
+        setEndTime({ h: e.getHours(), m: e.getMinutes() });
+      }
     } else {
       setDate(new Date());
+      setEndDate(new Date());
       setIsAllDay(true);
+      setEndTime({ h: 10, m: 0 });
     }
   }, [event]);
 
@@ -69,11 +85,25 @@ export default function EditEventModal({ event, onClose, onSaved }: Props) {
     setLoading(true);
     setError(null);
 
+    const start = new Date(date);
+    start.setHours(isAllDay ? 0 : start.getHours(), isAllDay ? 0 : start.getMinutes(), 0, 0);
+    const end = new Date(isAllDay ? endDate : date);
+    if (isAllDay) {
+      end.setHours(23, 59, 59, 999);
+    } else {
+      end.setHours(endTime.h, endTime.m, 0, 0);
+      if (end <= start) {
+        setError('L’heure de fin doit être après l’heure de début');
+        setLoading(false);
+        return;
+      }
+    }
+
     const payload: UpdateEventPayload = {
       title: title.trim(),
       description: description.trim() || null,
-      start_datetime: date.toISOString(),
-      end_datetime: null, // le backend dérive la fin (journée ou +1h)
+      start_datetime: start.toISOString(),
+      end_datetime: end.toISOString(),
       is_all_day: isAllDay,
     };
 
@@ -93,7 +123,13 @@ export default function EditEventModal({ event, onClose, onSaved }: Props) {
     day: 'numeric',
     month: 'long',
   });
+  const endDateLabel = endDate.toLocaleDateString('fr-FR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
   const timeLabel = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const endTimeLabel = `${`${endTime.h}`.padStart(2, '0')}:${`${endTime.m}`.padStart(2, '0')}`;
 
   return (
     <Modal visible={event !== null} transparent animationType="fade" onRequestClose={onClose}>
@@ -122,14 +158,76 @@ export default function EditEventModal({ event, onClose, onSaved }: Props) {
 
           <View style={styles.switchRow}>
             <Text style={styles.label}>Journée entière</Text>
-            <Switch value={isAllDay} onValueChange={setIsAllDay} />
+            <Switch
+              value={isAllDay}
+              onValueChange={(v) => {
+                setIsAllDay(v);
+                if (v) setEndDate(new Date(date));
+                else setEndTime({ h: date.getHours() + 1, m: date.getMinutes() });
+              }}
+            />
           </View>
 
-          {!isAllDay && (
-            <TouchableOpacity style={styles.dateField} onPress={() => setShowTime(true)}>
-              <Ionicons name="time-outline" size={18} color="#7F8C8D" />
-              <Text style={styles.dateFieldText}>{timeLabel}</Text>
-            </TouchableOpacity>
+          {isAllDay ? (
+            <>
+              {/* Événement sur plusieurs jours : dernier jour inclus */}
+              <Text style={styles.label}>Jusqu'au</Text>
+              <TouchableOpacity style={styles.dateField} onPress={() => setShowEndDate(true)}>
+                <Ionicons name="calendar-outline" size={18} color="#7F8C8D" />
+                <Text style={styles.dateFieldText}>{endDateLabel}</Text>
+              </TouchableOpacity>
+              {showEndDate && (
+                <DateTimePicker
+                  value={endDate}
+                  mode="date"
+                  onValueChange={(_event, selected) => {
+                    setShowEndDate(false);
+                    const d = new Date(endDate);
+                    d.setFullYear(selected.getFullYear(), selected.getMonth(), selected.getDate());
+                    setEndDate(d);
+                  }}
+                  onDismiss={() => setShowEndDate(false)}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              <Text style={styles.label}>Début</Text>
+              <TouchableOpacity style={styles.dateField} onPress={() => setShowTime(true)}>
+                <Ionicons name="time-outline" size={18} color="#7F8C8D" />
+                <Text style={styles.dateFieldText}>{timeLabel}</Text>
+              </TouchableOpacity>
+              {showTime && (
+                <DateTimePicker
+                  value={date}
+                  mode="time"
+                  onValueChange={(_event, selected) => {
+                    setShowTime(false);
+                    const d = new Date(date);
+                    d.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
+                    setDate(d);
+                  }}
+                  onDismiss={() => setShowTime(false)}
+                />
+              )}
+
+              <Text style={styles.label}>Fin</Text>
+              <TouchableOpacity style={styles.dateField} onPress={() => setShowEndTime(true)}>
+                <Ionicons name="time-outline" size={18} color="#7F8C8D" />
+                <Text style={styles.dateFieldText}>{endTimeLabel}</Text>
+              </TouchableOpacity>
+              {showEndTime && (
+                <DateTimePicker
+                  value={new Date(2020, 0, 1, endTime.h, endTime.m)}
+                  mode="time"
+                  onValueChange={(_event, selected) => {
+                    setShowEndTime(false);
+                    setEndTime({ h: selected.getHours(), m: selected.getMinutes() });
+                  }}
+                  onDismiss={() => setShowEndTime(false)}
+                />
+              )}
+            </>
           )}
 
           {showDate && (
@@ -143,19 +241,6 @@ export default function EditEventModal({ event, onClose, onSaved }: Props) {
                 setDate(d);
               }}
               onDismiss={() => setShowDate(false)}
-            />
-          )}
-          {showTime && (
-            <DateTimePicker
-              value={date}
-              mode="time"
-              onValueChange={(_event, selected) => {
-                setShowTime(false);
-                const d = new Date(date);
-                d.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
-                setDate(d);
-              }}
-              onDismiss={() => setShowTime(false)}
             />
           )}
 

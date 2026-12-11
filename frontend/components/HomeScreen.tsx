@@ -67,11 +67,14 @@ function eventTimeLabel(event: DashboardEvent): { label: string; color: string }
   if (event.isOverdue) return { label: 'En retard', color: '#C0392B' };
   if (!event.startDatetime) return { label: "Aujourd'hui", color: '#7F8C8D' };
   if (event.isAllDay) return { label: "Aujourd'hui · journée", color: '#7F8C8D' };
-  const time = new Date(event.startDatetime).toLocaleTimeString('fr-FR', {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return { label: `Aujourd'hui · ${time}`, color: '#7F8C8D' };
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const label =
+    event.endDatetime &&
+    new Date(event.endDatetime).toDateString() === new Date(event.startDatetime!).toDateString()
+      ? `${fmt(event.startDatetime!)} – ${fmt(event.endDatetime)}`
+      : fmt(event.startDatetime!);
+  return { label: `Aujourd'hui · ${label}`, color: '#7F8C8D' };
 }
 
 /** Libellé du porteur d'un item de charge mentale. */

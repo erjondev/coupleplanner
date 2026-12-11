@@ -149,6 +149,9 @@ export async function createEvent(req: Request, res: Response) {
       end.setHours(end.getHours() + 1); // durée par défaut : 1h
     }
   }
+  if (start && end && end < start) {
+    return res.status(400).json({ error: 'La fin de l\'événement doit être après le début' });
+  }
 
   // --- Détection de conflit (exigence métier) ---
   let hasConflict = false;
@@ -242,6 +245,10 @@ export async function updateEvent(req: Request, res: Response) {
       effEnd.setHours(effEnd.getHours() + 1);
     }
     newEnd = effEnd; // sera persisté
+  }
+
+  if (effStart && effEnd && effEnd < effStart) {
+    return res.status(400).json({ error: 'La fin de l\'événement doit être après le début' });
   }
 
   if (newAllDay !== undefined) data.isAllDay = newAllDay;

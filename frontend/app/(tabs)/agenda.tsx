@@ -167,8 +167,16 @@ export default function AgendaScreen() {
   };
 
   const timeLabel = (e: CalendarEvent) => {
-    if (e.isAllDay) return 'Journée';
-    return new Date(e.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const start = new Date(e.start);
+    const end = e.end ? new Date(e.end) : null;
+    if (e.isAllDay) {
+      // Événement sur plusieurs jours ?
+      if (end && dayKey(end.toISOString()) !== dayKey(e.start)) return 'Plusieurs jours';
+      return 'Journée';
+    }
+    const fmt = (d: Date) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    if (end && dayKey(end.toISOString()) === dayKey(e.start)) return `${fmt(start)} – ${fmt(end)}`;
+    return fmt(start);
   };
 
   return (
@@ -229,6 +237,15 @@ export default function AgendaScreen() {
       </View>
 
       <ScrollView style={styles.dayList} contentContainerStyle={styles.dayListContent}>
+        {/* Bouton d'ajout au-dessus de la liste des événements du jour */}
+        <TouchableOpacity
+          style={styles.addEventBtn}
+          onPress={() => setCreating(selected)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="add" size={18} color="#fff" />
+          <Text style={styles.addEventText}>Ajouter un événement</Text>
+        </TouchableOpacity>
         {conflictDays.has(selected) && (
           <View style={styles.conflictBanner}>
             <Ionicons name="warning-outline" size={18} color={CONFLICT_COLOR} />
@@ -266,10 +283,7 @@ export default function AgendaScreen() {
       </ScrollView>
       </View>
 
-      {/* Boutons flottants : créer un événement sur le jour sélectionné, ou dicter */}
-      <TouchableOpacity style={styles.fab} onPress={() => setCreating(selected)} activeOpacity={0.8}>
-        <Ionicons name="add" size={30} color="#fff" />
-      </TouchableOpacity>
+      {/* Bouton flottant : dictée vocale */}
       <TouchableOpacity
         style={[styles.fab, styles.fabMic]}
         onPress={() => setMicOpen(true)}
@@ -326,6 +340,17 @@ const styles = StyleSheet.create({
   legendText: { fontSize: 12, color: '#7F8C8D' },
   dayList: { flex: 1 },
   dayListContent: { padding: 16, paddingTop: 4 },
+  addEventBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: PALETTE.primary,
+    borderRadius: 10,
+    paddingVertical: 12,
+    marginBottom: 12,
+  },
+  addEventText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   spaceFilter: {
     flexDirection: 'row',
     gap: 8,
