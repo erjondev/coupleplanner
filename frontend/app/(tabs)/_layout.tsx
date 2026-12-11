@@ -8,8 +8,9 @@ import AppTabBar from '../../components/AppTabBar';
 
 /**
  * Navigation principale : accueil, l'onglet « Espaces » (qui regroupe les
- * 3 espaces du couple via des sous-onglets Mon/Notre/Son), agenda,
- * propositions et charge mentale — 5 onglets, tenables sur mobile.
+ * 3 espaces du couple via des sous-onglets Mon/Notre/Son), agenda et
+ * charge mentale — 4 onglets, tenables sur mobile. Les propositions sont
+ * directement intégrées à la page d'accueil.
  *  - Mobile / web étroit : onglets en bas + en-tête avec déconnexion.
  *  - Web large           : barre latérale (sidebar), en-tête masqué.
  */
@@ -55,13 +56,6 @@ export default function TabsLayout() {
         options={{
           title: 'Espaces',
           tabBarIcon: ({ color, size }) => <Ionicons name="albums" size={size} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="propositions"
-        options={{
-          title: 'Propositions',
-          tabBarIcon: ({ color, size }) => <Ionicons name="gift" size={size} color={color} />,
         }}
       />
       <Tabs.Screen

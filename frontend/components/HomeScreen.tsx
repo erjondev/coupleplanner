@@ -6,8 +6,11 @@
  *    dictée vocale IA et la bascule « proposer au partenaire »).
  *  - « Tâches du jour » : tâches non terminées datées aujourd'hui ou en retard,
  *    toutes espaces confondues (tap = changement de statut).
+ *  - « Propositions » : propositions reçues (à accepter/refuser) et envoyées.
  *  - « Charge mentale du jour » : items en retard / à venir / stock bas.
- *  - Bannière vers l'onglet Propositions quand des propositions sont en attente.
+ *
+ * Sur grand écran (web large), les modules s'organisent en 3 colonnes :
+ * ajout rapide + propositions | tâches du jour | charge mentale du jour.
  *
  * Données fournies par GET /api/dashboard (une seule requête).
  */
@@ -23,7 +26,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   completeMentalLoadItem,
@@ -39,6 +42,7 @@ import { SIDEBAR_WIDTH, useIsWideWeb } from '../lib/responsive';
 import { CATEGORY_META, formatDue, formatStock } from '../lib/mentalLoad';
 import { CreateTaskResponse, DashboardResponse, DashboardTask, MentalLoadItem, Space, TaskStatus } from '../types';
 import { nextStatus } from './TaskCard';
+import ProposalsSection from './ProposalsSection';
 import VoiceModal from './VoiceModal';
 
 /** Choix d'espace dans le formulaire d'ajout rapide. */
@@ -82,7 +86,6 @@ function ownerLabel(item: MentalLoadItem, myId: string | undefined): string {
 
 export default function HomeScreen() {
   const { user, partner } = useAuth();
-  const router = useRouter();
   const wideWeb = useIsWideWeb();
 
   const [data, setData] = useState<DashboardResponse | null>(null);
@@ -190,6 +193,202 @@ export default function HomeScreen() {
     ? { label: `Espace de ${partner.name}`, color: SPACE_BADGE.partner.color }
     : SPACE_BADGE.partner;
 
+  const addCard = (
+    <>
+      {/* --- Ajout rapide d'une tâche / proposition --- */}
+      <View style={styles.card}>
+        <View style={styles.addRow}>
+          <TextInput
+            style={styles.addInput}
+            value={newTitle}
+            onChangeText={setNewTitle}
+            placeholder="Nouvelle tâche ou proposition…"
+            placeholderTextColor="#999"
+            onSubmitEditing={handleAdd}
+            returnKeyType="done"
+          />
+          <TouchableOpacity
+            style={styles.micBtn}
+            onPress={() => setMicOpen(true)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="mic" size={20} color="#fff" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.addBtn, (!newTitle.trim() || adding) && styles.disabled]}
+            onPress={handleAdd}
+            disabled={adding || !newTitle.trim()}
+          >
+            {adding ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <Text style={styles.addBtnText}>Ajouter</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {!isProposal && (
+          <View style={styles.segments}>
+            {SPACE_OPTIONS.map((opt) => (
+              <TouchableOpacity
+                key={opt.value}
+                style={[styles.segment, space === opt.value && styles.segmentActive]}
+                onPress={() => setSpace(opt.value)}
+              >
+                <Text
+                  style={[styles.segmentText, space === opt.value && styles.segmentTextActive]}
+                >
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {partner && (
+          <View style={styles.switchRow}>
+            <Text style={styles.switchLabel}>Proposer à {partner.name}</Text>
+            <Switch value={isProposal} onValueChange={setIsProposal} />
+          </View>
+        )}
+      </View>
+    </>
+  );
+
+  const proposalsBlock = (
+    <>
+      {/* --- Propositions --- */}
+      <View style={styles.sectionHeader}>
+        <Ionicons name="gift" size={18} color={COLORS.primary} />
+        <Text style={styles.sectionTitle}>Propositions</Text>
+      </View>
+      <ProposalsSection />
+    </>
+  );
+
+  const tasksBlock = (
+    <>
+      {/* --- Tâches du jour --- */}
+      <View style={[styles.sectionHeader, styles.sectionHeaderGap]}>
+        <Ionicons name="checkbox-outline" size={18} color={COLORS.primary} />
+        <Text style={styles.sectionTitle}>Tâches du jour</Text>
+        {data && data.tasks.length > 0 && (
+          <Text style={styles.sectionCount}>{data.tasks.length}</Text>
+        )}
+      </View>
+
+      {data && data.tasks.length === 0 ? (
+        <Text style={styles.empty}>Rien de prévu aujourd'hui, profitez-en !</Text>
+      ) : (
+        data?.tasks.map((task) => {
+          const meta = STATUS_META[task.status];
+          const time = taskTimeLabel(task);
+          const badge = task.space === 'partner' ? partnerSpaceBadge : SPACE_BADGE[task.space];
+          return (
+            <TouchableOpacity
+              key={task.id}
+              style={styles.taskRow}
+              onPress={() => handleToggleTask(task)}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name={
+                  task.status === 'DONE'
+                    ? 'checkmark-circle'
+                    : task.status === 'IN_PROGRESS'
+                      ? 'time'
+                      : 'ellipse-outline'
+                }
+                size={22}
+                color={meta.color}
+              />
+              <View style={styles.taskBody}>
+                <Text
+                  style={[styles.taskTitle, task.status === 'DONE' && styles.done]}
+                  numberOfLines={2}
+                >
+                  {task.title}
+                </Text>
+                <View style={styles.metaRow}>
+                  <Text style={[styles.badge, { color: badge.color }]}>{badge.label}</Text>
+                  <Text style={[styles.meta, { color: time.color, fontWeight: '600' }]}>
+                    {time.label}
+                  </Text>
+                  {task.assignee && <Text style={styles.meta}>👤 {task.assignee.name}</Text>}
+                </View>
+              </View>
+            </TouchableOpacity>
+          );
+        })
+      )}
+    </>
+  );
+
+  const mentalLoadBlock = (
+    <>
+      {/* --- Charge mentale du jour --- */}
+      <View style={[styles.sectionHeader, styles.sectionHeaderGap]}>
+        <Ionicons name="bulb" size={18} color={COLORS.primary} />
+        <Text style={styles.sectionTitle}>Charge mentale du jour</Text>
+        {data && data.mentalLoad.length > 0 && (
+          <Text style={styles.sectionCount}>{data.mentalLoad.length}</Text>
+        )}
+      </View>
+
+      {data && data.mentalLoad.length === 0 ? (
+        <Text style={styles.empty}>Aucune charge urgente aujourd'hui.</Text>
+      ) : (
+        data?.mentalLoad.map((item) => {
+          const cat = CATEGORY_META[item.category];
+          const due = formatDue(item);
+          const stock = formatStock(item);
+          return (
+            <View key={item.id} style={styles.mlRow}>
+              <View style={styles.mlHeader}>
+                <View style={[styles.dot, { backgroundColor: cat.color }]} />
+                <Text style={styles.mlTitle} numberOfLines={2}>
+                  {item.title}
+                </Text>
+                <View style={styles.ownerChip}>
+                  <Ionicons name="person" size={11} color={COLORS.primary} />
+                  <Text style={styles.ownerText}>{ownerLabel(item, user?.id)}</Text>
+                </View>
+              </View>
+              <View style={styles.metaRow}>
+                <Text style={styles.meta}>{cat.label}</Text>
+                {due && (
+                  <Text style={[styles.meta, { color: due.color, fontWeight: '600' }]}>
+                    {due.label}
+                  </Text>
+                )}
+                {stock && <Text style={styles.meta}>{stock}</Text>}
+              </View>
+              <View style={styles.mlActions}>
+                <TouchableOpacity
+                  style={[styles.mlBtn, styles.completeBtn]}
+                  onPress={() => handleCompleteItem(item)}
+                >
+                  <Ionicons name="checkmark" size={14} color="#fff" />
+                  <Text style={styles.completeText}>
+                    {item.type === 'STOCK' ? 'Réapprovisionner' : 'Fait'}
+                  </Text>
+                </TouchableOpacity>
+                {item.type === 'STOCK' && (
+                  <TouchableOpacity
+                    style={[styles.mlBtn, styles.consumeBtn]}
+                    onPress={() => handleConsumeItem(item)}
+                  >
+                    <Text style={styles.consumeText}>−1</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          );
+        })
+      )}
+    </>
+  );
+
   if (loading && !data) {
     return (
       <View style={[styles.container, styles.center, wideWeb && { paddingLeft: SIDEBAR_WIDTH }]}>
@@ -212,7 +411,7 @@ export default function HomeScreen() {
           />
         }
       >
-        <View style={styles.content}>
+        <View style={[styles.content, wideWeb && styles.contentWeb]}>
           {/* --- En-tête de bienvenue --- */}
           <Text style={styles.welcome}>Bonjour {user?.name} !</Text>
           <Text style={styles.subtitle}>
@@ -221,194 +420,22 @@ export default function HomeScreen() {
 
           {error && <Text style={styles.error}>{error}</Text>}
 
-          {/* --- Bannière propositions en attente --- */}
-          {data && data.pendingProposals > 0 && (
-            <TouchableOpacity
-              style={styles.proposalBanner}
-              onPress={() => router.push('/(tabs)/propositions')}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="gift" size={18} color={COLORS.primary} />
-              <Text style={styles.proposalBannerText}>
-                {data.pendingProposals === 1
-                  ? '1 proposition en attente de votre validation'
-                  : `${data.pendingProposals} propositions en attente de votre validation`}
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color={COLORS.primary} />
-            </TouchableOpacity>
-          )}
-
-          {/* --- Ajout rapide d'une tâche / proposition --- */}
-          <View style={styles.card}>
-            <View style={styles.addRow}>
-              <TextInput
-                style={styles.addInput}
-                value={newTitle}
-                onChangeText={setNewTitle}
-                placeholder="Nouvelle tâche ou proposition…"
-                placeholderTextColor="#999"
-                onSubmitEditing={handleAdd}
-                returnKeyType="done"
-              />
-              <TouchableOpacity
-                style={styles.micBtn}
-                onPress={() => setMicOpen(true)}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="mic" size={20} color="#fff" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.addBtn, (!newTitle.trim() || adding) && styles.disabled]}
-                onPress={handleAdd}
-                disabled={adding || !newTitle.trim()}
-              >
-                {adding ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <Text style={styles.addBtnText}>Ajouter</Text>
-                )}
-              </TouchableOpacity>
+          {wideWeb ? (
+            <View style={styles.columns}>
+              <View style={styles.column}>
+                {addCard}
+                {proposalsBlock}
+              </View>
+              <View style={styles.column}>{tasksBlock}</View>
+              <View style={styles.column}>{mentalLoadBlock}</View>
             </View>
-
-            {!isProposal && (
-              <View style={styles.segments}>
-                {SPACE_OPTIONS.map((opt) => (
-                  <TouchableOpacity
-                    key={opt.value}
-                    style={[styles.segment, space === opt.value && styles.segmentActive]}
-                    onPress={() => setSpace(opt.value)}
-                  >
-                    <Text
-                      style={[styles.segmentText, space === opt.value && styles.segmentTextActive]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
-            {partner && (
-              <View style={styles.switchRow}>
-                <Text style={styles.switchLabel}>Proposer à {partner.name}</Text>
-                <Switch value={isProposal} onValueChange={setIsProposal} />
-              </View>
-            )}
-          </View>
-
-          {/* --- Tâches du jour --- */}
-          <View style={styles.sectionHeader}>
-            <Ionicons name="checkbox-outline" size={18} color={COLORS.primary} />
-            <Text style={styles.sectionTitle}>Tâches du jour</Text>
-            {data && data.tasks.length > 0 && (
-              <Text style={styles.sectionCount}>{data.tasks.length}</Text>
-            )}
-          </View>
-
-          {data && data.tasks.length === 0 ? (
-            <Text style={styles.empty}>Rien de prévu aujourd'hui, profitez-en !</Text>
           ) : (
-            data?.tasks.map((task) => {
-              const meta = STATUS_META[task.status];
-              const time = taskTimeLabel(task);
-              const badge = task.space === 'partner' ? partnerSpaceBadge : SPACE_BADGE[task.space];
-              return (
-                <TouchableOpacity
-                  key={task.id}
-                  style={styles.taskRow}
-                  onPress={() => handleToggleTask(task)}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={
-                      task.status === 'DONE'
-                        ? 'checkmark-circle'
-                        : task.status === 'IN_PROGRESS'
-                          ? 'time'
-                          : 'ellipse-outline'
-                    }
-                    size={22}
-                    color={meta.color}
-                  />
-                  <View style={styles.taskBody}>
-                    <Text
-                      style={[styles.taskTitle, task.status === 'DONE' && styles.done]}
-                      numberOfLines={2}
-                    >
-                      {task.title}
-                    </Text>
-                    <View style={styles.metaRow}>
-                      <Text style={[styles.badge, { color: badge.color }]}>{badge.label}</Text>
-                      <Text style={[styles.meta, { color: time.color, fontWeight: '600' }]}>
-                        {time.label}
-                      </Text>
-                      {task.assignee && <Text style={styles.meta}>👤 {task.assignee.name}</Text>}
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              );
-            })
-          )}
-
-          {/* --- Charge mentale du jour --- */}
-          <View style={[styles.sectionHeader, styles.sectionHeaderGap]}>
-            <Ionicons name="bulb" size={18} color={COLORS.primary} />
-            <Text style={styles.sectionTitle}>Charge mentale du jour</Text>
-            {data && data.mentalLoad.length > 0 && (
-              <Text style={styles.sectionCount}>{data.mentalLoad.length}</Text>
-            )}
-          </View>
-
-          {data && data.mentalLoad.length === 0 ? (
-            <Text style={styles.empty}>Aucune charge urgente aujourd'hui.</Text>
-          ) : (
-            data?.mentalLoad.map((item) => {
-              const cat = CATEGORY_META[item.category];
-              const due = formatDue(item);
-              const stock = formatStock(item);
-              return (
-                <View key={item.id} style={styles.mlRow}>
-                  <View style={styles.mlHeader}>
-                    <View style={[styles.dot, { backgroundColor: cat.color }]} />
-                    <Text style={styles.mlTitle} numberOfLines={2}>
-                      {item.title}
-                    </Text>
-                    <View style={styles.ownerChip}>
-                      <Ionicons name="person" size={11} color={COLORS.primary} />
-                      <Text style={styles.ownerText}>{ownerLabel(item, user?.id)}</Text>
-                    </View>
-                  </View>
-                  <View style={styles.metaRow}>
-                    <Text style={styles.meta}>{cat.label}</Text>
-                    {due && (
-                      <Text style={[styles.meta, { color: due.color, fontWeight: '600' }]}>
-                        {due.label}
-                      </Text>
-                    )}
-                    {stock && <Text style={styles.meta}>{stock}</Text>}
-                  </View>
-                  <View style={styles.mlActions}>
-                    <TouchableOpacity
-                      style={[styles.mlBtn, styles.completeBtn]}
-                      onPress={() => handleCompleteItem(item)}
-                    >
-                      <Ionicons name="checkmark" size={14} color="#fff" />
-                      <Text style={styles.completeText}>
-                        {item.type === 'STOCK' ? 'Réapprovisionner' : 'Fait'}
-                      </Text>
-                    </TouchableOpacity>
-                    {item.type === 'STOCK' && (
-                      <TouchableOpacity
-                        style={[styles.mlBtn, styles.consumeBtn]}
-                        onPress={() => handleConsumeItem(item)}
-                      >
-                        <Text style={styles.consumeText}>−1</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
-              );
-            })
+            <>
+              {addCard}
+              {proposalsBlock}
+              {tasksBlock}
+              {mentalLoadBlock}
+            </>
           )}
         </View>
       </ScrollView>
@@ -424,22 +451,12 @@ const styles = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 32 },
   scrollWeb: { padding: 24, paddingBottom: 48 },
   content: { width: '100%', maxWidth: 760, alignSelf: 'center' },
+  contentWeb: { maxWidth: '100%' },
+  columns: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
+  column: { flex: 1, minWidth: 0 },
   welcome: { fontSize: 26, fontWeight: '700', color: '#2C3E50' },
   subtitle: { fontSize: 15, color: '#7F8C8D', marginTop: 4, marginBottom: 16, textTransform: 'capitalize' },
   error: { color: '#C0392B', textAlign: 'center', padding: 8 },
-
-  proposalBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: COLORS.primaryBorder,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-  },
-  proposalBannerText: { flex: 1, fontSize: 14, fontWeight: '600', color: COLORS.primary },
 
   card: {
     backgroundColor: '#fff',

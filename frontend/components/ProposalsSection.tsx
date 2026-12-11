@@ -1,17 +1,18 @@
 /**
- * Onglet « Propositions » : les activités proposées au sein du couple.
+ * Section « Propositions » de la page d'accueil : les activités proposées au
+ * sein du couple.
  *  - Reçues : propositions du partenaire, à accepter ou refuser. Une fois
  *             acceptée, l'activité rejoint « Notre Espace » et l'agenda.
  *  - Envoyées : mes propositions en attente de validation, ou refusées (que je
  *               peux alors retirer).
+ *
+ * Composant embarqué : rend uniquement son contenu (pas de conteneur ni de
+ * ScrollView), c'est la page d'accueil qui gère le défilement.
  */
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
-  RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -21,7 +22,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { acceptProposal, declineProposal, deleteTask, getProposals } from '../lib/api';
 import { confirmAction, notify } from '../lib/notify';
 import { COLORS } from '../lib/theme';
-import { SIDEBAR_WIDTH, useIsWideWeb } from '../lib/responsive';
 import { Task } from '../types';
 
 /** Libellé de créneau, ou null si l'activité n'a pas de date. */
@@ -34,12 +34,10 @@ function formatWhen(task: Task): string | null {
   return `${day} · ${time}`;
 }
 
-export default function ProposalsScreen() {
-  const wideWeb = useIsWideWeb();
+export default function ProposalsSection() {
   const [received, setReceived] = useState<Task[]>([]);
   const [sent, setSent] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +51,6 @@ export default function ProposalsScreen() {
       setError(e instanceof Error ? e.message : 'Erreur de chargement');
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
@@ -111,125 +108,109 @@ export default function ProposalsScreen() {
   };
 
   return (
-    <View style={[styles.container, wideWeb && { paddingLeft: SIDEBAR_WIDTH }]}>
-      <ScrollView
-        contentContainerStyle={[styles.content, Platform.OS === 'web' && styles.contentWeb]}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              setRefreshing(true);
-              load();
-            }}
-          />
-        }
-      >
-        {error && <Text style={styles.error}>{error}</Text>}
-        {loading && <ActivityIndicator color={COLORS.primary} style={{ marginTop: 24 }} />}
+    <View>
+      {error && <Text style={styles.error}>{error}</Text>}
+      {loading && <ActivityIndicator color={COLORS.primary} style={{ marginVertical: 16 }} />}
 
-        {!loading && (
-          <>
-            {/* --- Propositions reçues --- */}
-            <Text style={styles.sectionTitle}>Reçues</Text>
-            {received.length === 0 ? (
-              <Text style={styles.empty}>Aucune proposition à valider.</Text>
-            ) : (
-              received.map((task) => {
-                const when = formatWhen(task);
-                return (
-                  <View key={task.id} style={styles.card}>
-                    <Text style={styles.cardTitle}>{task.title}</Text>
-                    <View style={styles.metaRow}>
-                      {task.creator && <Text style={styles.meta}>💌 Proposé par {task.creator.name}</Text>}
-                      {when && <Text style={styles.meta}>📅 {when}</Text>}
+      {!loading && (
+        <>
+          {/* --- Propositions reçues --- */}
+          <Text style={styles.sectionTitle}>Reçues</Text>
+          {received.length === 0 ? (
+            <Text style={styles.empty}>Aucune proposition à valider.</Text>
+          ) : (
+            received.map((task) => {
+              const when = formatWhen(task);
+              return (
+                <View key={task.id} style={styles.card}>
+                  <Text style={styles.cardTitle}>{task.title}</Text>
+                  <View style={styles.metaRow}>
+                    {task.creator && <Text style={styles.meta}>💌 Proposé par {task.creator.name}</Text>}
+                    {when && <Text style={styles.meta}>📅 {when}</Text>}
+                  </View>
+                  <View style={styles.actions}>
+                    <Pressable
+                      style={({ hovered }: any) => [
+                        styles.btn,
+                        styles.declineBtn,
+                        hovered && styles.declineBtnHover,
+                      ]}
+                      onPress={() => handleDecline(task)}
+                      disabled={busyId === task.id}
+                    >
+                      <Ionicons name="close" size={18} color="#C0392B" />
+                      <Text style={[styles.btnText, { color: '#C0392B' }]}>Refuser</Text>
+                    </Pressable>
+                    <Pressable
+                      style={({ hovered }: any) => [
+                        styles.btn,
+                        styles.acceptBtn,
+                        hovered && styles.acceptBtnHover,
+                      ]}
+                      onPress={() => handleAccept(task)}
+                      disabled={busyId === task.id}
+                    >
+                      {busyId === task.id ? (
+                        <ActivityIndicator color="#fff" size="small" />
+                      ) : (
+                        <>
+                          <Ionicons name="checkmark" size={18} color="#fff" />
+                          <Text style={[styles.btnText, { color: '#fff' }]}>Accepter</Text>
+                        </>
+                      )}
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })
+          )}
+
+          {/* --- Propositions envoyées --- */}
+          <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Envoyées</Text>
+          {sent.length === 0 ? (
+            <Text style={styles.empty}>Aucune proposition en cours.</Text>
+          ) : (
+            sent.map((task) => {
+              const when = formatWhen(task);
+              const declined = task.proposalStatus === 'DECLINED';
+              return (
+                <View key={task.id} style={styles.card}>
+                  <Text style={styles.cardTitle}>{task.title}</Text>
+                  <View style={styles.metaRow}>
+                    {when && <Text style={styles.meta}>📅 {when}</Text>}
+                  </View>
+                  <View style={styles.actions}>
+                    <View style={[styles.badge, declined ? styles.badgeDeclined : styles.badgePending]}>
+                      <Text style={[styles.badgeText, { color: declined ? '#C0392B' : '#F39C12' }]}>
+                        {declined ? 'Refusée' : 'En attente'}
+                      </Text>
                     </View>
-                    <View style={styles.actions}>
+                    {declined && (
                       <Pressable
                         style={({ hovered }: any) => [
                           styles.btn,
                           styles.declineBtn,
                           hovered && styles.declineBtnHover,
                         ]}
-                        onPress={() => handleDecline(task)}
+                        onPress={() => handleDismiss(task)}
                         disabled={busyId === task.id}
                       >
-                        <Ionicons name="close" size={18} color="#C0392B" />
-                        <Text style={[styles.btnText, { color: '#C0392B' }]}>Refuser</Text>
+                        <Ionicons name="trash-outline" size={16} color="#C0392B" />
+                        <Text style={[styles.btnText, { color: '#C0392B' }]}>Retirer</Text>
                       </Pressable>
-                      <Pressable
-                        style={({ hovered }: any) => [
-                          styles.btn,
-                          styles.acceptBtn,
-                          hovered && styles.acceptBtnHover,
-                        ]}
-                        onPress={() => handleAccept(task)}
-                        disabled={busyId === task.id}
-                      >
-                        {busyId === task.id ? (
-                          <ActivityIndicator color="#fff" size="small" />
-                        ) : (
-                          <>
-                            <Ionicons name="checkmark" size={18} color="#fff" />
-                            <Text style={[styles.btnText, { color: '#fff' }]}>Accepter</Text>
-                          </>
-                        )}
-                      </Pressable>
-                    </View>
+                    )}
                   </View>
-                );
-              })
-            )}
-
-            {/* --- Propositions envoyées --- */}
-            <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Envoyées</Text>
-            {sent.length === 0 ? (
-              <Text style={styles.empty}>Aucune proposition en cours.</Text>
-            ) : (
-              sent.map((task) => {
-                const when = formatWhen(task);
-                const declined = task.proposalStatus === 'DECLINED';
-                return (
-                  <View key={task.id} style={styles.card}>
-                    <Text style={styles.cardTitle}>{task.title}</Text>
-                    <View style={styles.metaRow}>
-                      {when && <Text style={styles.meta}>📅 {when}</Text>}
-                    </View>
-                    <View style={styles.actions}>
-                      <View style={[styles.badge, declined ? styles.badgeDeclined : styles.badgePending]}>
-                        <Text style={[styles.badgeText, { color: declined ? '#C0392B' : '#F39C12' }]}>
-                          {declined ? 'Refusée' : 'En attente'}
-                        </Text>
-                      </View>
-                      {declined && (
-                        <Pressable
-                          style={({ hovered }: any) => [
-                            styles.btn,
-                            styles.declineBtn,
-                            hovered && styles.declineBtnHover,
-                          ]}
-                          onPress={() => handleDismiss(task)}
-                          disabled={busyId === task.id}
-                        >
-                          <Ionicons name="trash-outline" size={16} color="#C0392B" />
-                          <Text style={[styles.btnText, { color: '#C0392B' }]}>Retirer</Text>
-                        </Pressable>
-                      )}
-                    </View>
-                  </View>
-                );
-              })
-            )}
-          </>
-        )}
-      </ScrollView>
+                </View>
+              );
+            })
+          )}
+        </>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.primaryLight },
-  content: { padding: 16, paddingBottom: 96 },
-  contentWeb: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingTop: 24 },
   error: { color: '#C0392B', textAlign: 'center', padding: 8 },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#2C3E50', marginBottom: 10 },
   empty: { color: '#95A5A6', fontStyle: 'italic', marginBottom: 8 },
