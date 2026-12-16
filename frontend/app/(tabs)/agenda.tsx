@@ -181,7 +181,10 @@ export default function AgendaScreen() {
 
   return (
     <View style={[styles.container, wideWeb && { paddingLeft: SIDEBAR_WIDTH }]}>
-      <View style={[styles.content, Platform.OS === 'web' && styles.contentWeb]}>
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={[styles.contentInner, Platform.OS === 'web' && styles.contentWeb]}
+      >
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.syncBtn}
@@ -236,7 +239,7 @@ export default function AgendaScreen() {
         ))}
       </View>
 
-      <ScrollView style={styles.dayList} contentContainerStyle={styles.dayListContent}>
+      <View style={styles.dayListContent}>
         {/* Bouton d'ajout au-dessus de la liste des événements du jour */}
         <TouchableOpacity
           style={styles.addEventBtn}
@@ -280,8 +283,8 @@ export default function AgendaScreen() {
             </TouchableOpacity>
           );
         })}
-      </ScrollView>
       </View>
+      </ScrollView>
 
       {/* Bouton flottant : dictée vocale */}
       <TouchableOpacity
@@ -314,6 +317,7 @@ export default function AgendaScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: PALETTE.primaryLight },
   content: { flex: 1 },
+  contentInner: { paddingBottom: 96 }, // laisse de la place sous le contenu pour les boutons flottants
   // Sur le web, on limite la largeur et on centre pour éviter un calendrier étiré.
   contentWeb: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingTop: 16 },
   topBar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16, paddingTop: 8 },
@@ -338,7 +342,6 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
   legendText: { fontSize: 12, color: '#7F8C8D' },
-  dayList: { flex: 1 },
   dayListContent: { padding: 16, paddingTop: 4 },
   addEventBtn: {
     flexDirection: 'row',
