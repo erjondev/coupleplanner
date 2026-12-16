@@ -27,6 +27,9 @@ export type ProposalStatusValue = (typeof PROPOSAL_STATUSES)[number];
 export const DEVICE_TYPES = ['IOS', 'ANDROID', 'WEB'] as const;
 export type DeviceTypeValue = (typeof DEVICE_TYPES)[number];
 
+export const EVENT_OUTCOMES = ['NONE', 'DONE', 'MISSED'] as const;
+export type EventOutcomeValue = (typeof EVENT_OUTCOMES)[number];
+
 // --- Charge mentale ---
 
 export const MENTAL_LOAD_CATEGORIES = [
@@ -72,6 +75,10 @@ export function isTaskStatus(value: unknown): value is TaskStatusValue {
 
 export function isDeviceType(value: unknown): value is DeviceTypeValue {
   return typeof value === 'string' && (DEVICE_TYPES as readonly string[]).includes(value);
+}
+
+export function isEventOutcome(value: unknown): value is EventOutcomeValue {
+  return typeof value === 'string' && (EVENT_OUTCOMES as readonly string[]).includes(value);
 }
 
 export function isMentalLoadCategory(value: unknown): value is MentalLoadCategoryValue {

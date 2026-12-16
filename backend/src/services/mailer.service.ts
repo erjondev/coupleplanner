@@ -48,3 +48,34 @@ export async function sendPasswordResetCode(to: string, code: string, name: stri
 
   await t.sendMail({ from: SMTP_FROM ?? SMTP_USER, to, subject, text });
 }
+
+/**
+ * Rappel « 1 heure avant » un événement du calendrier (fallback email quand
+ * l'utilisateur n'a pas de token push enregistré). Comme pour le code de
+ * réinitialisation : si le SMTP n'est pas configuré, on loggue côté serveur.
+ */
+export async function sendEventReminder(
+  to: string,
+  name: string,
+  title: string,
+  startIso: string,
+  isAllDay: boolean
+): Promise<void> {
+  const start = new Date(startIso);
+  const when = isAllDay
+    ? `demain (journée entière, à partir de ${start.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })})`
+    : `dans 1 heure (${start.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })})`;
+  const subject = `CouplePlanner — rappel : « ${title} »`;
+  const text =
+    `Bonjour ${name},\n\n` +
+    `Rappel : l'événement « ${title} » est prévu ${when}.\n\n` +
+    `Vous pourrez ensuite le marquer « Fait » ou « Manqué » dans l'application.`;
+
+  const t = getTransporter();
+  if (!t) {
+    console.warn(`[mailer] SMTP non configuré — rappel événement pour ${to} : « ${title} » ${when}`);
+    return;
+  }
+
+  await t.sendMail({ from: SMTP_FROM ?? SMTP_USER, to, subject, text });
+}

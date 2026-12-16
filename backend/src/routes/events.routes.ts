@@ -6,6 +6,7 @@ import {
   deleteEvent,
   listEvents,
   listProposals,
+  setEventOutcome,
   updateEvent,
   voiceAnalyse,
 } from '../controllers/events.controller';
@@ -21,6 +22,7 @@ router.post('/', createEvent);
 router.post('/voice-analyse', voiceAnalyse);
 router.post('/:id/proposal/accept', acceptProposal);
 router.post('/:id/proposal/decline', declineProposal);
+router.post('/:id/outcome', setEventOutcome);
 router.patch('/:id', updateEvent);
 router.delete('/:id', deleteEvent);
 

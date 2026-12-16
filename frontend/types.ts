@@ -6,6 +6,9 @@ export type EnvironmentType = 'PRIVATE' | 'SHARED';
 /** Statut de « proposition » d'une activité au partenaire (cf. backend). */
 export type ProposalStatus = 'NONE' | 'PENDING' | 'ACCEPTED' | 'DECLINED';
 
+/** Issue d'un événement : 'NONE' (pas tranché), 'DONE' (« Fait »), 'MISSED' (« Manqué »). */
+export type EventOutcome = 'NONE' | 'DONE' | 'MISSED';
+
 /** Les 3 espaces de l'application. */
 export type Space = 'mine' | 'ours' | 'partner';
 
@@ -18,6 +21,8 @@ export interface Event {
   endDatetime: string | null;
   isAllDay: boolean;
   assignedTo: string | null;
+  /** Issue de l'événement (« Fait » / « Manqué »). */
+  outcome: EventOutcome;
   proposalStatus?: ProposalStatus;
   assignee?: { id: string; name: string } | null;
   /** Émetteur de la proposition (présent dans les propositions reçues). */
@@ -70,6 +75,8 @@ export type CalendarEvent =
       end: string | null;
       isAllDay: boolean;
       assignedTo: string | null;
+      /** Issue de l'événement (« Fait » / « Manqué »). */
+      outcome: EventOutcome;
     }
   | {
       id: string;

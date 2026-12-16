@@ -35,14 +35,16 @@ import {
   consumeMentalLoadStock,
   createEvent,
   getDashboard,
+  setEventOutcome,
 } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { notify } from '../lib/notify';
 import { COLORS } from '../lib/theme';
 import { SIDEBAR_WIDTH, useIsWideWeb } from '../lib/responsive';
 import { CATEGORY_META, formatDue, formatStock } from '../lib/mentalLoad';
-import { CreateEventResponse, DashboardEvent, DashboardResponse, Event, MentalLoadItem, Space } from '../types';
+import { CreateEventResponse, DashboardEvent, DashboardResponse, Event, EventOutcome, MentalLoadItem, Space } from '../types';
 import EditEventModal from './EditEventModal';
+import EventOutcomeControls from './EventOutcomeControls';
 import InviteBanner from './InviteBanner';
 import ProposalsSection from './ProposalsSection';
 import VoiceModal from './VoiceModal';
@@ -62,8 +64,10 @@ const SPACE_BADGE: Record<Space, { label: string; color: string }> = {
   partner: { label: 'Son Espace', color: '#E67E22' },
 };
 
-/** Libellé horaire d'un événement du jour. */
+/** Libellé horaire d'un événement du jour (l'issue « Fait »/« Manqué » prime sur « En retard »). */
 function eventTimeLabel(event: DashboardEvent): { label: string; color: string } {
+  if (event.outcome === 'DONE') return { label: 'Fait', color: '#27AE60' };
+  if (event.outcome === 'MISSED') return { label: 'Manqué', color: '#95A5A6' };
   if (event.isOverdue) return { label: 'En retard', color: '#C0392B' };
   if (!event.startDatetime) return { label: "Aujourd'hui", color: '#7F8C8D' };
   if (event.isAllDay) return { label: "Aujourd'hui · journée", color: '#7F8C8D' };
@@ -172,6 +176,16 @@ export default function HomeScreen() {
     }
   };
 
+  /** Pose l'issue d'un événement du jour (« Fait » / « Manqué » / retour à NONE). */
+  const handleSetOutcome = async (event: DashboardEvent, outcome: EventOutcome) => {
+    try {
+      await setEventOutcome(event.id, outcome);
+      await load();
+    } catch (e) {
+      notify('Échec', e instanceof Error ? e.message : undefined);
+    }
+  };
+
   const todayLabel = new Date().toLocaleDateString('fr-FR', {
     weekday: 'long',
     day: 'numeric',
@@ -272,6 +286,8 @@ export default function HomeScreen() {
         data?.events.map((event) => {
           const time = eventTimeLabel(event);
           const badge = event.space === 'partner' ? partnerSpaceBadge : SPACE_BADGE[event.space];
+          // Événement assigné au partenaire : consultable mais issue non modifiable.
+          const outcomeReadOnly = event.assignedTo !== null && event.assignedTo !== user?.id;
           return (
             <TouchableOpacity
               key={event.id}
@@ -292,6 +308,11 @@ export default function HomeScreen() {
                   {event.assignee && <Text style={styles.meta}>👤 {event.assignee.name}</Text>}
                 </View>
               </View>
+              <EventOutcomeControls
+                outcome={event.outcome}
+                readOnly={outcomeReadOnly}
+                onSet={(o) => handleSetOutcome(event, o)}
+              />
             </TouchableOpacity>
           );
         })

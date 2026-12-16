@@ -15,6 +15,8 @@ export type CalendarEvent =
       isAllDay: boolean;
       /** À qui la tâche est assignée (null = commune). Sert au contrôle « lecture seule ». */
       assignedTo: string | null;
+      /** Issue de l'événement : 'NONE' | 'DONE' | 'MISSED' (« Fait » / « Manqué »). */
+      outcome: 'NONE' | 'DONE' | 'MISSED';
     }
   | {
       id: string;
@@ -74,6 +76,7 @@ export async function buildCoupleCalendarEvents(
       end,
       isAllDay: t.isAllDay,
       assignedTo: t.assignedTo,
+      outcome: t.outcome as 'NONE' | 'DONE' | 'MISSED',
     };
   });
 }

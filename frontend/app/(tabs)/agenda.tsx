@@ -17,10 +17,12 @@ import {
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { getCalendar } from '../../lib/api';
+import { getCalendar, setEventOutcome } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
-import { CalendarEvent, Event } from '../../types';
+import { CalendarEvent, Event, EventOutcome } from '../../types';
+import { notify } from '../../lib/notify';
 import EditEventModal from '../../components/EditEventModal';
+import EventOutcomeControls from '../../components/EventOutcomeControls';
 import CreateEventModal from '../../components/CreateEventModal';
 import VoiceModal from '../../components/VoiceModal';
 import CalendarSyncModal from '../../components/CalendarSyncModal';
@@ -161,9 +163,21 @@ export default function AgendaScreen() {
       endDatetime: e.end,
       isAllDay: e.isAllDay,
       assignedTo: e.assignedTo,
+      outcome: e.outcome,
       assignee: null,
     };
     setEditing(event);
+  };
+
+  /** Pose l'issue d'un événement (« Fait » / « Manqué » / retour à NONE). */
+  const handleSetOutcome = async (e: CalendarEvent, outcome: EventOutcome) => {
+    if (e.visibility === 'partner_busy') return;
+    try {
+      await setEventOutcome(e.id, outcome);
+      await loadMonth(month);
+    } catch (err) {
+      notify('Échec', err instanceof Error ? err.message : undefined);
+    }
   };
 
   const timeLabel = (e: CalendarEvent) => {
@@ -280,6 +294,14 @@ export default function AgendaScreen() {
               >
                 {e.visibility === 'partner_busy' ? 'Occupé' : e.title}
               </Text>
+              {e.visibility !== 'partner_busy' && (
+                <EventOutcomeControls
+                  outcome={e.outcome}
+                  readOnly={!editable}
+                  compact
+                  onSet={(o) => handleSetOutcome(e, o)}
+                />
+              )}
             </TouchableOpacity>
           );
         })}

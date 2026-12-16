@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { isEventOutcome, EventOutcomeValue } from '../lib/enums';
 import { hasPartnerPrivateConflict } from '../services/conflict.service';
 import { analyseVoiceTextAI } from '../services/voiceAnalyseAI.service';
 
@@ -405,6 +406,41 @@ export async function declineProposal(req: Request, res: Response) {
   const event = await prisma.calendarEvent.update({
     where: { id },
     data: { proposalStatus: 'DECLINED' },
+  });
+
+  return res.json({ event });
+}
+
+/**
+ * POST /api/events/:id/outcome
+ * Body : { outcome: 'NONE' | 'DONE' | 'MISSED' }
+ * Renseigne l'issue d'un événement (« Fait » / « Manqué » ; 'NONE' pour revenir
+ * à l'état initial). Même règle de lecture seule que la mise à jour : un
+ * événement assigné au partenaire n'est pas modifiable.
+ */
+export async function setEventOutcome(req: Request, res: Response) {
+  const { userId, coupleId } = req.auth!;
+  const { id } = req.params;
+  const { outcome } = req.body as { outcome?: unknown };
+
+  if (!isEventOutcome(outcome)) {
+    return res.status(400).json({ error: "outcome doit être 'NONE', 'DONE' ou 'MISSED'" });
+  }
+  const outcomeValue: EventOutcomeValue = outcome;
+
+  const existing = await prisma.calendarEvent.findFirst({
+    where: { id, environment: { coupleId } },
+    select: { id: true, assignedTo: true },
+  });
+  if (!existing) return res.status(404).json({ error: 'Événement introuvable' });
+  if (isReadOnlyFor(userId, existing.assignedTo)) {
+    return res.status(403).json({ error: READONLY_MESSAGE });
+  }
+
+  const event = await prisma.calendarEvent.update({
+    where: { id },
+    data: { outcome: outcomeValue },
+    include: { assignee: { select: { id: true, name: true } } },
   });
 
   return res.json({ event });

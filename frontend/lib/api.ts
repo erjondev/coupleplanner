@@ -10,6 +10,7 @@ import {
   CreateEventResponse,
   CreateMentalLoadItemPayload,
   DashboardResponse,
+  EventOutcome,
   MentalLoadCatalogCategory,
   MentalLoadFilter,
   MentalLoadItem,
@@ -118,6 +119,14 @@ export function updateEvent(id: string, payload: UpdateEventPayload) {
 /** Suppression d'un événement. */
 export function deleteEvent(id: string) {
   return request<void>(`/api/events/${id}`, { method: 'DELETE' });
+}
+
+/** Renseigne l'issue d'un événement : 'DONE' (« Fait »), 'MISSED' (« Manqué »), 'NONE' (reset). */
+export function setEventOutcome(id: string, outcome: EventOutcome) {
+  return request<{ event: Event }>(`/api/events/${id}/outcome`, {
+    method: 'POST',
+    body: JSON.stringify({ outcome }),
+  });
 }
 
 // --- Propositions d'activité ---
